@@ -8,7 +8,8 @@ import { streamerByHandle } from "@/data/streamers";
 import { categoryBySlug, categories } from "@/data/categories";
 import { studioActivity, studioRedemptions } from "@/data/studio";
 import { chatLines, chatUsers } from "@/data/viewer";
-import { AskQuestion, NeedsResult, RunningQuestion } from "./Predictions";
+import { AskQuestion, RunningQuestion } from "./Predictions";
+import { ResultTask } from "@/components/creatorTasks";
 import { CompanionPromo } from "./Companion";
 import { LivePlayer } from "@/components/LivePlayer";
 import { LiveBadge, Stat } from "@/components/xp";
@@ -111,7 +112,7 @@ export default function StudioDashboard() {
         </div>
         <div className="space-y-5">
           <CompanionPromo />
-          {awaiting.map((m) => <NeedsResult key={m.id} m={m} />)}
+          {awaiting.map((m) => <ResultTask key={m.id} m={m} compact />)}
           {open && <RunningQuestion m={open} />}
           <ModChat />
           <div className="grid grid-cols-2 gap-3">

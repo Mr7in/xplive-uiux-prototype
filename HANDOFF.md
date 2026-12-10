@@ -168,7 +168,7 @@ Viewer: `/`, `/browse`, `/how-it-works`, `/tx/:hash` (explorer preview), `/categ
 
 Companion: `/control/:handle`.
 
-Creator Studio (`/studio`): live dashboard, stream setup, predictions, companion app, propose result (`/studio/predictions/:id/result`), past streams, clips, analytics, activity feed, alerts, channel points, raids, hype trains, subscriptions, followers, moderators, bans, AutoMod, chat commands, chat triggers, emotes, badges, earnings & payouts, sponsorships, channel settings, messages, support.
+Creator Studio (`/studio`): live dashboard, stream setup, predictions, companion app, My questions overview and propose result (`/studio/predictions/:id/result`, `?r=YES|NO|VOID` preselects), past streams, clips, analytics, activity feed, alerts, channel points, raids, hype trains, subscriptions, followers, moderators, bans, AutoMod, chat commands, chat triggers, emotes, badges, earnings & payouts, sponsorships, channel settings, messages, support.
 
 Admin (`/admin`): overview, all questions, question review/dispute decision (`/admin/markets/:id`), disputes, platform controls, referral programme, reports, sanctions, appeals, emote review, badge review, users, user detail, channels, reserved handles, categories, payouts, deposit & withdrawal issues, revenue splits, limits & fees, treasury & on-chain, support queue, audit log, stream health.
 
@@ -242,3 +242,30 @@ Viewers had to dig into Wallet > Predictions to find what happened to a predicti
 | Positions with market state | `useMyRows` in `components/myPredictions.tsx` | `GET /me/positions` (position + market status, result, AI check, dispute, paid time) |
 | Prediction timeline | `pages/PredictionDetail.tsx` | `GET /me/positions/:id` with lifecycle event times and related wallet transactions (stake, payout, refund hashes) |
 | Money strip totals | `MyPredictions` | Aggregates from the same endpoint; wallet balance from the wallet ledger |
+
+## Iteration 6: creator result tasks (Dec 2026)
+
+Posting a result was hidden: the creator had to find the question on their channel or in Studio. Now a closed question is a **task**: "Your result is needed", with a countdown to the 60-minute auto-void, shown everywhere the creator is.
+
+- **Task model (`components/creatorTasks.tsx`, `useCreatorTasks`, `taskGroup`):**
+  - **To do:** voting closed (`awaiting`); the creator must post YES / NO / Void. Deadline = closed + 60 min (`resultDeadline`).
+  - **Running:** voting open; turns into To do when it closes.
+  - **In review:** result posted, xp.live is busy: AI checking, AI flag (held, optional note to the reviewer), dispute, or paying winners.
+  - **Done:** winners paid, or voided and refunded.
+- **"Do it now" card (`ResultTask`):** question, closed time, viewers and pool waiting, countdown, and three big buttons, YES / NO / Void. Each opens `/studio/predictions/:id/result?r=YES|NO|VOID` with that pick already selected, then continues to the existing evidence clip, confirm, AI check and payout. After posting, "Next result to post" jumps to the next task.
+- **Where the creator sees it:**
+  - **Banner** (`CreatorTaskBanner`): sticky under the site header, and at the top of Studio, while any result is due. It shows the countdown and a "Post result" button.
+  - **Toast** (`CreatorTaskWatcher`): fires the moment one of their questions closes, with a "Post result" action.
+  - **Bell + Notifications page:** an "Action needed" item per task (stays unread until done), plus AI flag, dispute and "winners paid" items. A "To do" filter on `/notifications`. The bell is now in the Studio header too.
+  - **Channel page, owner view:** the rail tab becomes "Your question", opens automatically when a result is due, and shows the task cards and the running-question controls instead of the viewer ticket.
+  - **Predictions page:** creators get a **My questions** tab (default for creators, `?view=questions&tab=todo|running|review|done`).
+  - **Studio > My questions** (was Predictions): the same overview, with results-to-post above the Ask form when any are due. The AI-flag note form sits under In review.
+- **Overview strip:** Results to post · Running · Your fees from paid questions · Your typical time to post (median, closed to result).
+- **Demo:** log in as `test.streamer@xplive.com`. One result is due (`m-1011`), one question is running (`m-1031`, closes about 95 s after load and turns into a second task with a toast), one is held by an AI flag (`m-0950`), and two are paid.
+
+| Placeholder | Where | Real system |
+|---|---|---|
+| Creator's questions by state | `useCreatorTasks` | `GET /creator/questions` with status, closedAt, result, AI check, dispute, paidAt |
+| Toast + banner when a question closes | `CreatorTaskWatcher`, `CreatorTaskBanner` | Websocket / push event `question.closed` to the creator (and mods); also a mobile push via the companion app |
+| Task notifications | `useCreatorNotifications` | Notification service; task items resolve when the result is posted or the question auto-voids |
+| 60-min auto-void | `AUTO_VOID_MS` (display only in the mock) | Backend job that voids and refunds unresolved questions |

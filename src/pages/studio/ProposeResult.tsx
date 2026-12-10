@@ -1,7 +1,7 @@
 import { AiBadge, AiCheckProgress, aiChecking } from "@/components/ai";
 import * as React from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, CheckCircle2, CircleSlash, Film, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, CircleSlash, Film, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
@@ -13,6 +13,7 @@ import { clipPlan, durLabel } from "@/lib/autoclip";
 import { ClipLine, EvidenceClipDialog } from "@/components/EvidenceClip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn, fmt, fmtUSDC } from "@/lib/utils";
+import { resultHref, useCreatorTasks } from "@/components/creatorTasks";
 
 type Choice = Side | "VOID" | null;
 const VOID_REASONS = ["The event didn’t happen", "Stream cut out", "The question was unclear", "I made a mistake asking it"];
@@ -23,7 +24,9 @@ export default function ProposeResult() {
   const { markets, proposeResult, user } = useStore();
   const m = markets.find((x) => x.id === id && x.handle === user?.channel);
   usePageMeta("Propose the result · Studio");
-  const [choice, setChoice] = React.useState<Choice>(params.get("void") ? "VOID" : null);
+  const next = useCreatorTasks().todo.find((x) => x.id !== id);
+  const pre = params.get("r");
+  const [choice, setChoice] = React.useState<Choice>(params.get("void") ? "VOID" : pre === "YES" || pre === "NO" || pre === "VOID" ? pre : null);
   const [reason, setReason] = React.useState<string | null>(null);
   const [confirm, setConfirm] = React.useState(false);
   const [clipping, setClipping] = React.useState<Side | null>(null);
@@ -53,7 +56,7 @@ export default function ProposeResult() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <Link to="/studio/predictions" className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Predictions</Link>
+      <Link to="/studio/predictions" className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My questions</Link>
       <PageHeader title="Propose the result" description="Tell viewers what happened. AI double-checks your result against the rule and the clip, then xp.live pays the winners." />
 
       <Card>
@@ -70,7 +73,7 @@ export default function ProposeResult() {
           {m.status === "settled" && m.clip && <ClipLine clip={m.clip} className="rounded-full border border-neon/30 px-3 py-1 text-neon" />}
           {m.status === "settled" && (aiChecking(m) ? <AiCheckProgress m={m} by="You" className="text-left" /> : <AiBadge />)}
           <p className="text-muted-foreground">{m.status === "settled" && aiChecking(m) ? "Payout starts as soon as the AI check passes." : "Viewers have been notified. The result shows in chat and on your channel."}</p>
-          <Button asChild><Link to="/studio/predictions">Ask the next question</Link></Button>
+          {next ? <Button asChild><Link to={resultHref(next)}>Next result to post <ArrowRight /></Link></Button> : <Button asChild><Link to="/studio/predictions">Back to my questions</Link></Button>}
         </CardContent></Card>
       ) : m.status === "open" ? (
         <Card><CardContent className="py-8 text-center text-muted-foreground">This question is still open. Close it first, then propose the result.</CardContent></Card>

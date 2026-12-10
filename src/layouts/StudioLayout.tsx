@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { useAuthDialog } from "@/components/auth";
 import { Logo } from "@/components/brand/Logo";
 import { compact } from "@/lib/utils";
+import { CreatorTaskBanner, CreatorTaskWatcher, useCreatorTasks } from "@/components/creatorTasks";
+import { NotificationsMenu } from "./SiteLayout";
 
 function useGroups(needsResult: number, open: number): NavGroup[] {
   return [
@@ -19,7 +21,7 @@ function useGroups(needsResult: number, open: number): NavGroup[] {
       label: "Stream",
       items: [
         { to: "/studio/stream", label: "Stream setup", icon: Radio },
-        { to: "/studio/predictions", label: "Predictions", icon: Trophy, badge: needsResult ? <span className="rounded bg-warn/15 px-1.5 font-mono text-[11px] text-warn">{needsResult}</span> : open ? <span className="h-2 w-2 rounded-full bg-lime" /> : undefined },
+        { to: "/studio/predictions", label: "My questions", icon: Trophy, badge: needsResult ? <span className="rounded bg-warn/15 px-1.5 font-mono text-[11px] text-warn">{needsResult}</span> : open ? <span className="h-2 w-2 rounded-full bg-lime" /> : undefined },
         { to: "/studio/companion", label: "Companion app", icon: Smartphone },
       ],
     },
@@ -80,7 +82,8 @@ export default function StudioLayout() {
   const { user, markets } = useStore();
   const s = user?.channel ? streamerByHandle(user.channel) : undefined;
   const mine = markets.filter((m) => m.handle === user?.channel);
-  const groups = useGroups(mine.filter((m) => m.status === "awaiting").length, mine.filter((m) => m.status === "open").length);
+  const tasks = useCreatorTasks();
+  const groups = useGroups(tasks.todo.length, mine.filter((m) => m.status === "open").length);
   return (
     <RoleGate need="creator">
       <ConsoleLayout
@@ -89,11 +92,13 @@ export default function StudioLayout() {
         topRight={s && (
           <>
             {s.live ? <span className="hidden items-center gap-2 text-sm sm:flex"><LiveBadge /><span className="font-mono text-xs text-label">{compact(s.viewers)} watching</span></span> : <span className="text-sm text-muted-foreground">Offline</span>}
-            <Button asChild variant="outline" size="sm"><Link to={`/${s.handle}`}>View channel</Link></Button>
+            <NotificationsMenu />
+            <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex"><Link to={`/${s.handle}`}>View channel</Link></Button>
             <ChannelAvatar s={s} size={30} ring={false} />
           </>
         )}
       >
+        {tasks.isCreator && <><CreatorTaskWatcher /><CreatorTaskBanner inset /></>}
         <Outlet />
       </ConsoleLayout>
     </RoleGate>

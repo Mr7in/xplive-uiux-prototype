@@ -1,6 +1,6 @@
 import { AiBadge, AiMarkIcon } from "@/components/ai";
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Clock, Hourglass, Lock, Plus, TimerReset, XCircle } from "lucide-react";
 import { usePageMeta } from "@/lib/meta";
@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn, fmt, fmtUSDC, timeLeft } from "@/lib/utils";
 import { CompanionPromo } from "./Companion";
+import { CreatorQuestions, ResultTask, useCreatorTasks, type TaskGroup } from "@/components/creatorTasks";
 
 const DURATIONS = [
   { v: "60", l: "1 min" }, { v: "120", l: "2 min" }, { v: "300", l: "5 min" }, { v: "600", l: "10 min" }, { v: "900", l: "15 min" },
@@ -110,17 +111,9 @@ export function RunningQuestion({ m }: { m: Market }) {
   );
 }
 
+/** Kept for existing imports: the "do it now" card lives in components/creatorTasks. */
 export function NeedsResult({ m }: { m: Market }) {
-  return (
-    <Card className="border-2 border-warn/60 bg-warn-bg">
-      <CardContent className="space-y-3 pt-5">
-        <div className="flex items-center justify-between"><span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-warn"><Hourglass className="h-3.5 w-3.5" /> Needs your result</span><span className="text-xs text-label">Closed {m.closedMinsAgo ?? 0} min ago · {fmt(m.predictors)} waiting</span></div>
-        <p className="font-display text-xl font-bold leading-snug">{m.question}</p>
-        <p className="text-sm text-label">{fmtUSDC(pool(m))} is waiting. You or a mod settle it, AI double-checks it, then xp.live pays out. Unsettled after 60 minutes: voided.</p>
-        <Button asChild size="lg" className="w-full"><Link to={`/studio/predictions/${m.id}/result`}>Propose the result</Link></Button>
-      </CardContent>
-    </Card>
-  );
+  return <ResultTask m={m} compact />;
 }
 
 /** The AI couldn't confirm the creator's result: payout held, creator can add a note for the reviewer. */
@@ -150,43 +143,42 @@ export function FlaggedResult({ m }: { m: Market }) {
 }
 
 export default function StudioPredictions() {
-  usePageMeta("Predictions · Studio");
+  usePageMeta("My questions · Studio");
+  const [params, setParams] = useSearchParams();
   const { user, markets } = useStore();
-  const mine = markets.filter((m) => m.handle === user?.channel);
-  const open = mine.find((m) => m.status === "open");
-  const awaiting = mine.filter((m) => m.status === "awaiting");
-  const flagged = mine.filter((m) => m.aiCheck === "flagged");
-  const history = mine.filter((m) => m.status === "settled" || m.status === "voided");
+  const tasks = useCreatorTasks();
+  const open = markets.find((m) => m.handle === user?.channel && m.status === "open");
+  const needsNote = tasks.review.filter((m) => m.aiCheck === "flagged" && !m.aiFlag?.creatorNote);
+  const tab = (params.get("tab") as TaskGroup) || null;
+
+  const overview = (
+    <section aria-labelledby="mq">
+      <h2 id="mq" className="mb-3 font-display text-xl font-bold">Your questions</h2>
+      <CreatorQuestions tab={tab} onTab={(t) => setParams({ tab: t })} reviewExtra={needsNote.length > 0 && <div className="mb-4 grid gap-4 lg:grid-cols-2">{needsNote.map((m) => <FlaggedResult key={m.id} m={m} />)}</div>} />
+    </section>
+  );
+  const ask = (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <AskQuestion />
+      <div className="space-y-4">
+        {open ? <RunningQuestion m={open} /> : <CompanionPromo />}
+        <Card>
+          <CardHeader><CardTitle>Good questions</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm text-label">
+            <p>✓ About one event that viewers will see on stream.</p>
+            <p>✓ Decided after the timer ends, not already happening.</p>
+            <p>✗ Not about you breaking rules, age, or personal details.</p>
+            <p>✗ Never about outcomes you control in secret.</p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <PageHeader title="Predictions" description="Ask YES/NO questions about what happens on your stream. One question runs at a time." />
-      <CompanionPromo />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <AskQuestion />
-        <div className="space-y-4">
-          {flagged.map((m) => <FlaggedResult key={m.id} m={m} />)}
-          {awaiting.map((m) => <NeedsResult key={m.id} m={m} />)}
-          {open ? <RunningQuestion m={open} /> : !awaiting.length && <EmptyState title="Nothing running" body="Start a question and it appears beside your player for every viewer." />}
-          <Card>
-            <CardHeader><CardTitle>Good questions</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm text-label">
-              <p>✓ About one event that viewers will see on stream.</p>
-              <p>✓ Decided after the timer ends, not already happening.</p>
-              <p>✗ Not about you breaking rules, age, or personal details.</p>
-              <p>✗ Never about outcomes you control in secret.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-      <section>
-        <h2 className="mb-3 font-display text-xl font-bold">History</h2>
-        {history.length ? (
-          <Table>
-            <TableHeader><TableRow><TableHead>Question</TableHead><TableHead className="text-right">Pool</TableHead><TableHead className="text-right">Predictors</TableHead><TableHead>Result</TableHead><TableHead className="text-right">Your fee (1%)</TableHead></TableRow></TableHeader>
-            <TableBody>{history.map((m) => <TableRow key={m.id}><TableCell className="font-semibold">{m.question}</TableCell><TableCell className="text-right font-mono">{fmt(pool(m))}</TableCell><TableCell className="text-right font-mono">{fmt(m.predictors)}</TableCell><TableCell><MarketStatus m={m} /></TableCell><TableCell className="text-right font-mono">{m.status === "settled" ? fmt(Math.round(pool(m) * 0.01)) : "0"}</TableCell></TableRow>)}</TableBody>
-          </Table>
-        ) : <EmptyState title="No finished questions yet" body="Settled and voided questions appear here with their pool and your creator fee." />}
-      </section>
+      <PageHeader title="My questions" description="Ask YES/NO questions about your stream, then post each result when voting closes. One question runs at a time." />
+      {/* Results to post come first: they are the creator's job and they expire. */}
+      {tasks.todo.length ? <>{overview}{ask}</> : <>{ask}{overview}</>}
     </div>
   );
 }

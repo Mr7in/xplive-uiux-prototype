@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { compact, fmt, fmtUSD2 } from "@/lib/utils";
 import { Trophy } from "lucide-react";
 import { MyPredictions, type Group } from "@/components/myPredictions";
+import { CreatorQuestions, useCreatorTasks, type TaskGroup } from "@/components/creatorTasks";
 
 const TABS: { v: MStatus; label: string; empty: string }[] = [
   { v: "open", label: "Open", empty: "No questions are open right now. They appear here the moment a creator asks one." },
@@ -29,7 +30,10 @@ export default function Markets() {
   const [params, setParams] = useSearchParams();
   const status = (params.get("status") as MStatus) || "open";
   // Logged in, the page opens on the viewer's own predictions; public questions sit under "All questions".
-  const view = user && params.get("view") !== "all" ? "mine" : "all";
+  // Creators open on "My questions" (their to-dos); everyone else on "My predictions".
+  const tasks = useCreatorTasks();
+  const asked = params.get("view");
+  const view = !user ? "all" : asked === "all" ? "all" : asked === "mine" ? "mine" : tasks.isCreator && asked !== "mine" ? "questions" : "mine";
   const setStatus = (v: string) => setParams({ view: "all", status: v });
   const [sort, setSort] = React.useState("pool");
   const [cat, setCat] = React.useState("all");
@@ -45,17 +49,20 @@ export default function Markets() {
   const st = ledgerStats(markets);
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
-      <PageHeader title="Predictions" description={view === "mine" ? "Your picks, what happened to them and where your money is." : "Every open question, and every result: who settled it, the AI check and when winners were paid."} />
+      <PageHeader title="Predictions" description={view === "questions" ? "The questions you asked on your stream: what needs your result now, what's running and what's done." : view === "mine" ? "Your picks, what happened to them and where your money is." : "Every open question, and every result: who settled it, the AI check and when winners were paid."} />
       {user && (
-        <Tabs value={view} onValueChange={(v) => setParams(v === "all" ? { view: "all" } : {})} className="mt-6">
+        <Tabs value={view} onValueChange={(v) => setParams({ view: v })} className="mt-6">
           <TabsList>
+            {tasks.isCreator && <TabsTrigger value="questions">My questions {tasks.todo.length > 0 && <span className="rounded bg-warn/20 px-1.5 font-mono text-xs text-warn">{tasks.todo.length} to do</span>}</TabsTrigger>}
             <TabsTrigger value="mine">My predictions</TabsTrigger>
             <TabsTrigger value="all">All questions <span className="font-mono text-xs text-muted-foreground">{open.length} open</span></TabsTrigger>
           </TabsList>
         </Tabs>
       )}
-      {view === "mine" ? (
-        <MyPredictions group={(params.get("group") as Group) || null} onGroup={(g) => setParams({ group: g })} onBrowse={() => setParams({ view: "all", status: "open" })} />
+      {view === "questions" ? (
+        <div className="mt-6"><CreatorQuestions tab={(params.get("tab") as TaskGroup) || null} onTab={(t) => setParams({ view: "questions", tab: t })} /></div>
+      ) : view === "mine" ? (
+        <MyPredictions group={(params.get("group") as Group) || null} onGroup={(g) => setParams({ view: "mine", group: g })} onBrowse={() => setParams({ view: "all", status: "open" })} />
       ) : <>
       {/* Wall of impact: platform settlement data, computed from the same dataset as every other screen. */}
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-5">

@@ -25,6 +25,8 @@ import { closedAt, when } from "@/lib/ledger";
 import { ResolutionBlock, SideText, TrackRecordGrid, TrackRecordLine, positionOutcome } from "@/components/trust";
 import { pool, type Market } from "@/data/markets";
 import NotFound from "./NotFound";
+import { ResultTask, useCreatorTasks } from "@/components/creatorTasks";
+import { RunningQuestion } from "./studio/Predictions";
 
 function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnType<typeof streamerByHandle>>; theatre: boolean; onTheatre: () => void; className?: string }) {
   const [playing, setPlaying] = React.useState(true);
@@ -213,20 +215,33 @@ function PastQuestions({ s }: { s: Streamer }) {
 
 /** Right rail: chat first (streaming first), the live question one tap away and pinned in chat while open. */
 function Rail({ s, active }: { s: Streamer; active?: Market }) {
-  const [tab, setTab] = React.useState("chat");
+  const { handle: ownHandle, todo } = useCreatorTasks();
+  const owner = ownHandle === s.handle;
+  // The creator lands on the question tab while a result is due, so the task is the first thing they see.
+  const [tab, setTab] = React.useState(owner && todo.length ? "question" : "chat");
   const open = active?.status === "open";
+  React.useEffect(() => { if (owner && todo.length) setTab("question"); }, [owner, todo.length]);
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-3 border-b-0">
         <TabsTrigger value="chat">Chat</TabsTrigger>
-        <TabsTrigger value="question">Live question{open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
+        <TabsTrigger value="question">{owner ? "Your question" : "Live question"}{owner && todo.length ? <span className="rounded bg-warn/20 px-1.5 font-mono text-[11px] text-warn">{todo.length}</span> : open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
         <TabsTrigger value="past">Past questions</TabsTrigger>
       </TabsList>
       <TabsContent value="chat" className="pt-0" forceMount hidden={tab !== "chat"}>
         <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(480px,62vh)] md:h-[560px] xl:h-[calc(100vh-11rem)] xl:max-h-[760px]"
           pinned={open && active ? <PinnedQuestion m={active} onOpen={() => setTab("question")} /> : undefined} />
       </TabsContent>
-      <TabsContent value="question" className="pt-0">{active ? <PredictPanel m={active} /> : <NoQuestion s={s} />}</TabsContent>
+      <TabsContent value="question" className="pt-0">
+        {owner ? (
+          // Owner view: tasks, not the viewer ticket.
+          <div className="space-y-3">
+            {todo.map((m) => <ResultTask key={m.id} m={m} compact />)}
+            {open && active ? <RunningQuestion m={active} /> : !todo.length && (active ? <PredictPanel m={active} /> : <NoQuestion s={s} />)}
+            <Link to="/markets?view=questions" className="block text-center text-sm text-label underline-offset-2 hover:text-foreground hover:underline">All my questions</Link>
+          </div>
+        ) : active ? <PredictPanel m={active} /> : <NoQuestion s={s} />}
+      </TabsContent>
       <TabsContent value="past" className="pt-0"><PastQuestions s={s} /></TabsContent>
     </Tabs>
   );

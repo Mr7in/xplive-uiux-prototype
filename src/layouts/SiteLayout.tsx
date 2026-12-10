@@ -17,6 +17,7 @@ import { NETWORK } from "@/lib/chain";
 import { ThemeToggle } from "@/lib/theme";
 import { useWalletUI } from "@/components/WalletDialogs";
 import { notifications } from "@/data/viewer";
+import { CreatorTaskBanner, CreatorTaskWatcher, useCreatorNotifications, type TaskNotification } from "@/components/creatorTasks";
 import { SignInDialog, useAuthDialog } from "@/components/auth";
 
 const navLinks = [
@@ -113,8 +114,15 @@ function SearchBox({ className }: { className?: string }) {
   );
 }
 
-function NotificationsMenu() {
-  const unread = notifications.filter((n) => !n.read).length;
+/** Creator to-dos first (they stay unread until done), then the regular feed. */
+export function useNotifications() {
+  const tasks = useCreatorNotifications();
+  const list: TaskNotification[] = [...tasks.filter((n) => n.action), ...tasks.filter((n) => !n.action), ...notifications];
+  return { list, unread: list.filter((n) => !n.read).length };
+}
+
+export function NotificationsMenu() {
+  const { list, unread } = useNotifications();
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -129,11 +137,12 @@ function NotificationsMenu() {
           <Link to="/notifications" className="text-xs text-label hover:text-foreground">See all</Link>
         </div>
         <ul className="max-h-96 overflow-y-auto">
-          {notifications.slice(0, 6).map((n) => (
+          {list.slice(0, 7).map((n) => (
             <li key={n.id}>
-              <Link to={n.href} className={cn("flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-secondary", !n.read && "bg-neon/[0.03]")}>
-                <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-lime")} />
+              <Link to={n.href} className={cn("flex gap-3 border-b px-4 py-3 text-sm last:border-0 hover:bg-secondary", n.action ? "bg-warn-bg" : !n.read && "bg-neon/[0.03]")}>
+                <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.action ? "bg-warn" : n.read ? "bg-transparent" : "bg-lime")} />
                 <span className="min-w-0">
+                  {n.action && <span className="mb-0.5 block text-xs font-semibold text-warn">Action needed</span>}
                   <span className="block">{n.text}</span>
                   <span className="text-xs text-muted-foreground">{n.when}</span>
                 </span>
@@ -235,7 +244,7 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
 
 export default function SiteLayout() {
   const { user, balance } = useStore();
-  const unread = notifications.filter((n) => !n.read).length;
+  const { unread } = useNotifications();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const auth = useAuthDialog();
   const walletUI = useWalletUI();
@@ -312,6 +321,8 @@ export default function SiteLayout() {
         </Sheet>
 
         <main id="main" className="min-w-0 flex-1">
+          <CreatorTaskWatcher />
+          <CreatorTaskBanner />
           <Outlet />
           <footer className="mt-16 border-t px-5 py-8 text-sm text-muted-foreground md:px-8">
             <div className="flex flex-wrap items-center justify-between gap-4">

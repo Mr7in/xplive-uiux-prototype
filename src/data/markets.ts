@@ -78,6 +78,8 @@ const current: Market[] = [
   { id: "m-1010", handle: "liftoffleo", question: "Will Leo finish the chat-genre track in under 10 minutes?", rule: "Timer on screen from the first loop. Track ends when Leo says “done”.", status: "open", yesPool: 115.50, noPool: 304.50, predictors: 159, secondsLeft: 145 , script: { outcome: "NO", evidence: "Track finished at 11:26 on the timer", clipAt: "1:44:30" } },
 
   // ── Awaiting result: closed, creator has not proposed the outcome yet (5) ──
+  // Test creator's running question: closes during a demo session and turns into a "Post your result" task.
+  { id: "m-1031", handle: "nordic-slots-god", question: "Will bonus 3 pay over 200×?", rule: "Bonus 3 on the hunt tracker. Multiplier as shown by the game.", status: "open", yesPool: 188, noPool: 412.50, predictors: 141, secondsLeft: 95 },
   { id: "m-1011", handle: "nordic-slots-god", question: "Will the next bonus buy pay over 100×?", rule: "Next bonus buy on stream after this question closes. Multiplier as shown by the game.", status: "awaiting", yesPool: 522.50, noPool: 335, predictors: 233, closedMinsAgo: 4 },
   { id: "m-1012", handle: "ashokafor", question: "Will Ash win this ranked match?", rule: "Settles on the end-of-match screen.", status: "awaiting", yesPool: 1065, noPool: 645, predictors: 744, closedMinsAgo: 9 },
   { id: "m-1013", handle: "novadrift", question: "Will Nova reach Grand Champion tonight?", rule: "Rank shown in the in-game profile before the stream ends.", status: "awaiting", yesPool: 244, noPool: 365.50, predictors: 296, closedMinsAgo: 18 },
