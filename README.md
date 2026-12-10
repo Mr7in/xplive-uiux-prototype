@@ -48,7 +48,7 @@ Logo: `src/components/brand/Logo.tsx` (`Logo` wordmark, `LogoMark` app icon). Fa
 
 - Predictions, tips, subscriptions and creator payouts are all in **USDC on Polygon**. Dev/staging uses **Polygon Amoy testnet** (chain 80002); production uses Polygon PoS (chain 137). Config: `src/lib/chain.ts`, switch with `VITE_CHAIN=polygon`.
 - Every prediction is an on-chain transaction: it shows as *confirming* until the chain confirms, then the pool updates. Failed answers show as “Not placed, nothing left your balance”. Every row links to the transaction on Polygonscan.
-- Wallet (`/wallet`): USDC balance, Add funds, Withdraw, payout address, predictions, transactions, tips.
+- Wallet (`/wallet`): money only. USDC balance, Add funds, Withdraw, payout address, transactions, tips. The viewer's predictions live on the Predictions page (see "My predictions" below).
   - **Add funds** (`components/WalletDialogs.tsx`): *Connect wallet* (MetaMask, Coinbase Wallet, Rabby, WalletConnect → amount → confirm in wallet → confirmations progress) or *Send manually* (deposit address + QR, network warning, token contract, “I’ve sent it”, recent deposits). Testnet faucet: 10.00 test USDC once a day, hidden on mainnet.
   - **Payout address**: add or use the connected wallet, verify by signing a message, 72-hour hold on replacement.
   - **Withdraw**: verified address only, minimum 5.00 USDC, manual review above 1,000.00 USDC.
@@ -92,7 +92,7 @@ src/
 
 ## Routes
 
-Viewer: `/`, `/browse`, `/category/:slug`, `/markets`, `/:handle` (channel + predict + chat), `/following`, `/wallet`, `/notifications`, `/messages`, `/settings`, `/search`, `/support`, `/history`, `/legal/:doc`, `/login`, `/signup`.
+Viewer: `/`, `/browse`, `/category/:slug`, `/markets` (Predictions: My predictions + All questions), `/predictions/:id` (one of my predictions), `/:handle` (channel + predict + chat), `/following`, `/wallet`, `/notifications`, `/messages`, `/settings`, `/search`, `/support`, `/history`, `/legal/:doc`, `/login`, `/signup`.
 
 Creator Studio (`/studio`): live dashboard, stream setup, predictions, propose result (`/studio/predictions/:id/result`), past streams, clips, analytics, activity feed, alerts, channel points, raids, hype trains, subscriptions, followers, moderators, bans, AutoMod, chat commands, chat triggers, emotes, badges, earnings & payouts, sponsorships, channel settings, messages, support.
 

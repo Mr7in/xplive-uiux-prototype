@@ -49,7 +49,7 @@ Logo: `src/components/brand/Logo.tsx` (`Logo` wordmark, `LogoMark` app icon). Fa
 
 - Predictions, tips, subscriptions and creator payouts are all in **USDC on Polygon**. Dev/staging uses **Polygon Amoy testnet** (chain 80002); production uses Polygon PoS (chain 137). Config: `src/lib/chain.ts`, switch with `VITE_CHAIN=polygon`.
 - Every prediction is an on-chain transaction: it shows as *confirming* until the chain confirms, then the pool updates. Failed answers show as “Not placed, nothing left your balance”. Every row links to the transaction on Polygonscan.
-- Wallet (`/wallet`): USDC balance, Add funds, Withdraw, payout address, predictions, transactions, tips.
+- Wallet (`/wallet`): money only. USDC balance, Add funds, Withdraw, payout address, transactions, tips. The viewer's predictions live on the Predictions page (see "My predictions" below).
   - **Add funds** (`components/WalletDialogs.tsx`): *Connect wallet* (MetaMask, Coinbase Wallet, Rabby, WalletConnect → amount → confirm in wallet → confirmations progress) or *Send manually* (deposit address + QR, network warning, token contract, “I’ve sent it”, recent deposits). Testnet faucet: 10.00 test USDC once a day, hidden on mainnet.
   - **Payout address**: add or use the connected wallet, verify by signing a message, 72-hour hold on replacement.
   - **Withdraw**: verified address only, minimum 5.00 USDC, manual review above 1,000.00 USDC.
@@ -164,7 +164,7 @@ src/
 
 ## Routes
 
-Viewer: `/`, `/browse`, `/how-it-works`, `/tx/:hash` (explorer preview), `/category/:slug`, `/markets`, `/:handle` (channel + predict + chat), `/following`, `/wallet`, `/notifications`, `/messages`, `/settings`, `/search`, `/support`, `/history`, `/legal/:doc`, `/login`, `/signup`.
+Viewer: `/`, `/browse`, `/how-it-works`, `/tx/:hash` (explorer preview), `/category/:slug`, `/markets` (Predictions: My predictions + All questions), `/predictions/:id` (one of my predictions), `/:handle` (channel + predict + chat), `/following`, `/wallet`, `/notifications`, `/messages`, `/settings`, `/search`, `/support`, `/history`, `/legal/:doc`, `/login`, `/signup`.
 
 Companion: `/control/:handle`.
 
@@ -215,3 +215,30 @@ Synthetic-user feedback on iteration 3: viewers didn't trust a creator settling 
 |---|---|---|
 | AI check (clip + rule > match / flag) | `components/ai.tsx`, `lib/store.tsx` tick | AI verification service; cost and scope still to agree |
 | Fiat quote, fee (1.5%), rate, limits (5 to 1,000) | `WalletDialogs.tsx` `fiatQuote` | Circle on-ramp quote, session, KYC and settlement webhook |
+
+
+## Iteration 5: My predictions (Dec 2026)
+
+Viewers had to dig into Wallet > Predictions to find what happened to a prediction after it settled. Predictions now have their own home, modelled on the Kalshi and Polymarket portfolio pattern (money summary on top, positions grouped by state, one page per position).
+
+- **Predictions page (`/markets`, `pages/Markets.tsx`).** Logged in, it opens on **My predictions**; the public questions and ledger moved to the **All questions** tab (`?view=all`). Logged out, it shows All questions only, as before. `/predictions` is an alias.
+- **My predictions (`components/myPredictions.tsx`):**
+  - Money strip: In your wallet · In open questions · Locked, waiting on a result · Net from finished.
+  - Three groups (`groupOf`), deep-linkable with `?group=`:
+    - **Active:** voting open.
+    - **Waiting:** voting closed and money locked: waiting for the creator, AI checking, on hold (AI flag or dispute), or won and paying.
+    - **Done:** money has moved: won and paid, lost, refunded (voided), not placed.
+  - Done has filters All / Won / Lost / Refunded. Each row shows pick, stake, creator, a plain status line (`statusText`) and one money figure.
+- **Prediction page (`/predictions/:id`, `pages/PredictionDetail.tsx`, id = position id):**
+  - Headline status plus one sentence on where the money is right now (`whereIsMyMoney`), and the figures: pick, stake, back, profit.
+  - Timeline "What happened": placed (stake tx) > voting closes > result posted > AI check > dispute (if any) > paid / refunded / no payout (payout or refund tx). Step states: done, now, next, on hold, stop.
+  - Dispute action (moved here from Wallet) while the 2-hour window is open.
+  - "How it was settled" resolution block.
+- **Entry points:** the header "Predictions", the avatar menu "My predictions", the receipt sheet's "See full details", stake/payout/refund rows in Wallet > Transactions, and "View prediction" on the explorer preview.
+- **Wallet** is now money only. Its "in open predictions" figure uses the same grouping as My predictions, so both pages show the same amount.
+
+| Placeholder | Where | Real system |
+|---|---|---|
+| Positions with market state | `useMyRows` in `components/myPredictions.tsx` | `GET /me/positions` (position + market status, result, AI check, dispute, paid time) |
+| Prediction timeline | `pages/PredictionDetail.tsx` | `GET /me/positions/:id` with lifecycle event times and related wallet transactions (stake, payout, refund hashes) |
+| Money strip totals | `MyPredictions` | Aggregates from the same endpoint; wallet balance from the wallet ledger |

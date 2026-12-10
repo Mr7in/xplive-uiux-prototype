@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { compact, fmt, fmtUSD2 } from "@/lib/utils";
 import { Trophy } from "lucide-react";
+import { MyPredictions, type Group } from "@/components/myPredictions";
 
 const TABS: { v: MStatus; label: string; empty: string }[] = [
   { v: "open", label: "Open", empty: "No questions are open right now. They appear here the moment a creator asks one." },
@@ -24,12 +25,16 @@ const TABS: { v: MStatus; label: string; empty: string }[] = [
 
 export default function Markets() {
   usePageMeta("Predictions", "Every open YES/NO question on xp.live, sorted by size and closing time.");
-  const { markets } = useStore();
+  const { markets, user } = useStore();
   const [params, setParams] = useSearchParams();
   const status = (params.get("status") as MStatus) || "open";
+  // Logged in, the page opens on the viewer's own predictions; public questions sit under "All questions".
+  const view = user && params.get("view") !== "all" ? "mine" : "all";
+  const setStatus = (v: string) => setParams({ view: "all", status: v });
   const [sort, setSort] = React.useState("pool");
   const [cat, setCat] = React.useState("all");
 
+  const open = markets.filter((m) => m.status === "open");
   const list = (s: MStatus) =>
     markets
       .filter((m) => m.status === s && (cat === "all" || streamerByHandle(m.handle)?.category === cat))
@@ -37,11 +42,21 @@ export default function Markets() {
         sort === "closing" ? (a.secondsLeft ?? a.closedMinsAgo ?? 0) - (b.secondsLeft ?? b.closedMinsAgo ?? 0) : sort === "predictors" ? b.predictors - a.predictors : pool(b) - pool(a)
       );
 
-  const open = markets.filter((m) => m.status === "open");
   const st = ledgerStats(markets);
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
-      <PageHeader title="Predictions" description="Every open question, and every result: who settled it, the AI check and when winners were paid." />
+      <PageHeader title="Predictions" description={view === "mine" ? "Your picks, what happened to them and where your money is." : "Every open question, and every result: who settled it, the AI check and when winners were paid."} />
+      {user && (
+        <Tabs value={view} onValueChange={(v) => setParams(v === "all" ? { view: "all" } : {})} className="mt-6">
+          <TabsList>
+            <TabsTrigger value="mine">My predictions</TabsTrigger>
+            <TabsTrigger value="all">All questions <span className="font-mono text-xs text-muted-foreground">{open.length} open</span></TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      {view === "mine" ? (
+        <MyPredictions group={(params.get("group") as Group) || null} onGroup={(g) => setParams({ group: g })} onBrowse={() => setParams({ view: "all", status: "open" })} />
+      ) : <>
       {/* Wall of impact: platform settlement data, computed from the same dataset as every other screen. */}
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-5">
         {[
@@ -55,7 +70,7 @@ export default function Markets() {
         ))}
       </dl>
 
-      <Tabs value={status} onValueChange={(v) => setParams({ status: v })} className="mt-8">
+      <Tabs value={status} onValueChange={setStatus} className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <TabsList>
             {TABS.map((t) => (
@@ -99,11 +114,12 @@ export default function Markets() {
         <section className="mt-12">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="font-display text-xl font-bold">Recent results</h2>
-            <button type="button" onClick={() => setParams({ status: "settled" })} className="text-sm text-label hover:text-foreground">Full ledger →</button>
+            <button type="button" onClick={() => setStatus("settled")} className="text-sm text-label hover:text-foreground">Full ledger →</button>
           </div>
           <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
         </section>
       )}
+      </>}
     </div>
   );
 }

@@ -140,7 +140,8 @@ function Receipt({ id, onNavigate }: { id: string; onNavigate: () => void }) {
         </dl>
         {(m.status === "settled" || m.status === "voided" || m.status === "awaiting") && <ResolutionBlock m={m} className="mt-5" />}
       </div>
-      <div className="grid gap-3 border-t px-6 py-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-4 text-sm">
+        <Link to={`/predictions/${p.id}`} onClick={onNavigate} className="font-semibold text-foreground underline underline-offset-2">See full details</Link>
         <Link to="/how-it-works" onClick={onNavigate} className="text-label underline underline-offset-2 hover:text-foreground">How payouts work</Link>
       </div>
     </div>

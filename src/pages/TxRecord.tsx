@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { NETWORK, mockHex, short } from "@/lib/chain";
 import { at, blockAt, clock, when } from "@/lib/ledger";
 import { Button } from "@/components/ui/button";
-import { PositionSteps, useReceipt } from "@/components/trust";
+import { PositionSteps } from "@/components/trust";
 import { fmtUSDC } from "@/lib/utils";
 
 /** Mock settlement contract that holds prediction pools. PLACEHOLDER: the deployed contract address. */
@@ -22,7 +22,6 @@ export default function TxRecord() {
   const { hash = "" } = useParams();
   const nav = useNavigate();
   const { transfers, positions, depositAddress } = useStore();
-  const receipt = useReceipt();
   usePageMeta("Transaction record");
   const t = transfers.find((x) => x.txHash === hash);
   const pos = positions.find((p) => p.txHash === hash);
@@ -61,8 +60,8 @@ export default function TxRecord() {
         </dl>
       )}
       <div className="mt-6 flex flex-wrap gap-2">
-        {pos && <Button variant="outline" onClick={() => receipt.open(pos.id)}>View receipt</Button>}
-        <Button asChild variant="ghost"><Link to="/wallet">Wallet &amp; predictions</Link></Button>
+        {pos && <Button asChild variant="outline"><Link to={`/predictions/${pos.id}`}>View prediction</Link></Button>}
+        <Button asChild variant="ghost"><Link to="/wallet">Wallet</Link></Button>
       </div>
     </div>
   );

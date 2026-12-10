@@ -85,7 +85,7 @@ function BalancePill({ balance, onAdd }: { balance: number; onAdd: () => void })
   }, [balance]);
   return (
     <span className="inline-flex h-9 items-center rounded-full border bg-surface text-sm">
-      <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-full pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet and predictions`}>
+      <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-full pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet`}>
         <Wallet className="h-4 w-4 text-label sm:hidden" aria-hidden />
         <span key={flash} className={cn("rounded font-mono font-bold tabular sm:px-1", flash > 0 && "flash")}>{fmtUSD2(shown)}</span>
         <span className="hidden text-xs text-label sm:inline">USDC</span>
@@ -167,7 +167,8 @@ function AccountMenu() {
         {user.channel && <DropdownMenuItem onSelect={() => nav(`/${user.channel}`)}><User /> My channel</DropdownMenuItem>}
         {user.role === "creator" && <DropdownMenuItem onSelect={() => nav("/studio")}><Clapperboard /> Creator Studio</DropdownMenuItem>}
         {user.role === "admin" && <DropdownMenuItem onSelect={() => nav("/admin")}><Shield /> Admin console</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={() => nav("/wallet")}><Wallet /> Wallet &amp; predictions</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav("/wallet")}><Wallet /> Wallet</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav("/markets")}><Trophy /> My predictions</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/history")}><History /> Watch history</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/settings")}><Settings /> Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/support")}><LifeBuoy /> Help &amp; support</DropdownMenuItem>
@@ -292,7 +293,7 @@ export default function SiteLayout() {
             <div className="flex h-16 shrink-0 items-center border-b px-4"><Link to="/" onClick={() => setMenuOpen(false)}><Logo size={28} /></Link></div>
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <ul className="border-b pb-3">
-                {[{ to: "/browse", label: "Browse" }, { to: "/markets", label: "Predictions" }, ...(user ? [{ to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet & predictions", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
+                {[{ to: "/browse", label: "Browse" }, { to: "/markets", label: "Predictions" }, ...(user ? [{ to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
                   <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>

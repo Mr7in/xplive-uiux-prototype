@@ -26,6 +26,7 @@ import Login from "@/pages/Login";
 import NotFound from "@/pages/NotFound";
 import HowItWorks from "@/pages/HowItWorks";
 import TxRecord from "@/pages/TxRecord";
+import PredictionDetail from "@/pages/PredictionDetail";
 import { ReceiptProvider } from "@/components/trust";
 import StudioDashboard from "@/pages/studio/Dashboard";
 import StudioPredictions from "@/pages/studio/Predictions";
@@ -127,6 +128,8 @@ export default function App() {
                 <Route path="/legal/:doc" element={<Legal />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
                 <Route path="/tx/:hash" element={<TxRecord />} />
+                <Route path="/predictions" element={<Markets />} />
+                <Route path="/predictions/:id" element={<PredictionDetail />} />
                 <Route path="/:handle" element={<Channel />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
