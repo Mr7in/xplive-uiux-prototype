@@ -30,42 +30,27 @@ export function AiMarkIcon({ className }: { className?: string }) {
   );
 }
 
-/** Trustmark pill: "Checked by AI", or "AI checking" while a result is being verified. */
-export function AiBadge({ checking, flagged, time, className, size = "md" }: { checking?: boolean; flagged?: boolean; time?: string; className?: string; size?: "sm" | "md" }) {
-  const icon = size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5";
-  if (flagged)
-    return (
-      <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warn/50 bg-warn/10 font-semibold text-warn", size === "sm" ? "px-1.5 py-px text-[11px]" : "px-2 py-0.5 text-xs", className)} title="AI couldn't confirm this result. Payout is held until a person reviews it.">
-        <PauseCircle className={icon} /> Held for review
-      </span>
-    );
+/**
+ * Iteration 7: production settles without an AI check (creator result > 30-minute challenge period > paid),
+ * so the "Checked by AI" trustmark is switched off. The component stays so the check can come back
+ * without touching every screen. Only the "held for review" state still renders.
+ */
+export function AiBadge({ flagged, className, size = "md" }: { checking?: boolean; flagged?: boolean; time?: string; className?: string; size?: "sm" | "md" }) {
+  if (!flagged) return null;
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-foreground/20 bg-foreground/[0.05] font-semibold text-foreground",
-        size === "sm" ? "px-1.5 py-px text-[11px]" : "px-2 py-0.5 text-xs",
-        className,
-      )}
-      title="The creator or a mod settles the result. AI double-checks it against the rule and the stream before anyone is paid."
-    >
-      {checking ? <Loader2 className={cn("animate-spin", icon)} /> : <AiMarkIcon className={icon} />}
-      {checking ? "AI checking" : "Checked by AI"}
-      {time && <span className="font-mono font-normal tabular text-label">· {time}</span>}
+    <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warn/50 bg-warn/10 font-semibold text-warn", size === "sm" ? "px-1.5 py-px text-[11px]" : "px-2 py-0.5 text-xs", className)}>
+      <PauseCircle className={size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"} /> Under review
     </span>
   );
 }
 
-/** One visible line at the decision moment: who settles, who checks. */
+/** One line at the decision moment: who posts the result and when winners are paid. */
 export function TrustStrip({ name, className }: { name: string; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-2.5 rounded-lg border border-foreground/15 bg-foreground/[0.03] px-3 py-2 text-sm", className)}>
-      <AiMarkIcon className="h-5 w-5 text-foreground" />
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="font-semibold">Settled by {name} or a mod</span>
-        <span className="block text-xs text-label">Double-checked by AI before payout</span>
-      </span>
-      <Link to="/how-it-works" className="shrink-0 text-xs text-label underline underline-offset-2 hover:text-foreground">How</Link>
-    </div>
+    <p className={cn("text-xs leading-relaxed text-muted-foreground", className)}>
+      {name} posts the result. Anyone who answered can challenge it for 30 minutes, then winners are paid.{" "}
+      <Link to="/how-it-works" className="text-label underline underline-offset-2 hover:text-foreground">How payouts work</Link>
+    </p>
   );
 }
 

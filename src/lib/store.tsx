@@ -1,9 +1,9 @@
 import * as React from "react";
 import { NETWORK } from "@/lib/chain";
-import { buildClip } from "@/lib/autoclip";
 import { markets as seedMarkets, type Market, type Side, type EvidenceClip, multiplier } from "@/data/markets";
 import { depositAddressFor, mockHex } from "@/lib/chain";
 import { seedPresets, type Preset } from "@/data/companion";
+import { challengeEnds } from "@/lib/ledger";
 
 export type Role = "viewer" | "creator" | "admin";
 
@@ -87,6 +87,9 @@ const seedPositions: Position[] = (
     // closed, waiting for the creator
     ["p3", "m-1011", "NO", 5, 6],
     ["p4", "m-1014", "YES", 10, 29],
+    ["p20", "m-1032", "NO", 3, 5],
+    // result posted, challenge period running
+    ["p19", "m-0951", "YES", 5, 12],
     // settled today
     ["p5", "m-1016", "YES", 15, 196],
     ["p6", "m-1017", "YES", 20, 266],
@@ -164,12 +167,22 @@ type SyncMsg =
   | { a: "propose"; id: string; result: Side | "VOID"; note: string; at: number; clip?: EvidenceClip }
   | { a: "presets"; handle: string; list: Preset[] };
 
+/**
+ * Answers close. A question nobody answered holds no money, so it is finished at once: no result is
+ * asked of the creator and there is no challenge period (XP-854).
+ */
+export const NO_ANSWERS = "Nobody answered, so there was nothing to settle.";
+function closeNow(m: Market, at: number): Market {
+  if (m.yesPool + m.noPool === 0) return { ...m, status: "voided", secondsLeft: 0, closedMinsAgo: 0, closedAt: at, settledAt: at, voidReason: NO_ANSWERS };
+  return { ...m, status: "awaiting", secondsLeft: 0, closedMinsAgo: 0, closedAt: at };
+}
+
 function reduceSync(s: State, msg: SyncMsg): State {
   switch (msg.a) {
     case "create":
       return s.markets.some((m) => m.id === msg.m.id) ? s : { ...s, markets: [msg.m, ...s.markets] };
     case "close":
-      return { ...s, markets: s.markets.map((m) => (m.id === msg.id && m.status === "open" ? { ...m, status: "awaiting", secondsLeft: 0, closedMinsAgo: 0, closedAt: msg.at } : m)) };
+      return { ...s, markets: s.markets.map((m) => (m.id === msg.id && m.status === "open" ? closeNow(m, msg.at) : m)) };
     case "extend":
       return { ...s, markets: s.markets.map((m) => (m.id === msg.id && m.status === "open" ? { ...m, secondsLeft: (m.secondsLeft ?? 0) + msg.sec, durationSec: (m.durationSec ?? m.secondsLeft ?? 0) + msg.sec } : m)) };
     case "presets":
@@ -178,11 +191,11 @@ function reduceSync(s: State, msg: SyncMsg): State {
       const { id, result, note, at, clip } = msg;
       if (!s.markets.some((m) => m.id === id && m.status === "awaiting")) return s;
       const markets = s.markets.map((m) =>
-        m.id !== id ? m : result === "VOID" ? { ...m, status: "voided" as const, voidReason: note || "Voided by the creator.", settledAt: at } : { ...m, status: "settled" as const, outcome: result, settledMinsAgo: 0, settledAt: at, aiCheck: "checking" as const, evidence: note, ...(clip ? { clip, clipAt: clip.moment } : {}) }
+        m.id !== id ? m : result === "VOID" ? { ...m, status: "voided" as const, voidReason: note || "Voided by the creator.", settledAt: at } : { ...m, status: "settled" as const, outcome: result, settledMinsAgo: 0, settledAt: at, evidence: note, ...(clip ? { clip, clipAt: clip.moment } : {}) }
       );
       let credit = 0;
       s.positions.filter((p) => p.marketId === id && p.tx === "confirmed").forEach((p) => {
-        // Winnings are paid by the tick once the AI check passes; refunds go back straight away.
+        // Winnings are paid by the tick when the challenge period ends; refunds go back straight away.
         if (result === "VOID") credit += p.amount;
       });
       return { ...s, markets, balance: Math.round((s.balance + credit) * 100) / 100 };
@@ -273,26 +286,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         let markets = s.markets.map((m) => {
           if (m.status !== "open" || m.secondsLeft === undefined) return m;
           const left = m.secondsLeft - 1;
-          let next: Market = left <= 0 ? { ...m, secondsLeft: 0, status: "awaiting", closedMinsAgo: 0, closedAt: now } : { ...m, secondsLeft: left };
+          let next: Market = left <= 0 ? closeNow(m, now) : { ...m, secondsLeft: left };
           if (joiner && m.id === joiner.id && left > 0) next = { ...next, yesPool: next.yesPool + (toYes ? stake : 0), noPool: next.noPool + (toYes ? 0 : stake), predictors: next.predictors + 1 };
           return next;
         });
-        // Mock settlement: a question that closed during the demo is settled by its creator 25 s later,
-        // double-checked by AI for 12 s, then paid by the system 3 s after the check passes, so a tester
-        // can follow one prediction end to end. PLACEHOLDER: creator settle + AI check service + settlement contract.
+        // Mock settlement: a question that closed during the demo gets its result from the creator 25 s later.
+        // Winners are paid when the challenge period ends (75 s in a demo session, 30 min in production),
+        // so a tester can follow one prediction end to end. PLACEHOLDER: creator result + settlement contract.
         let balance = s.balance;
         let transfers = s.transfers;
         markets = markets.map((m) => {
           if (m.status === "awaiting" && m.closedAt && m.script && now - m.closedAt > 25_000 && s.user?.channel !== m.handle)
-          {
-            // The creator settles YES/NO; xp.live attaches the evidence clip (see lib/autoclip.ts) and the AI starts its check.
-            const clip = buildClip(m, now);
-            return { ...m, status: "settled" as const, outcome: m.script.outcome, evidence: m.script.evidence, clip, clipAt: clip.moment, settledMinsAgo: 0, settledAt: now, aiCheck: "checking" as const };
-          }
-          if (m.status === "settled" && m.aiCheck === "checking" && m.settledAt && now - m.settledAt > 12_000) {
-            return { ...m, aiCheck: "passed" as const, aiCheckedAt: now };
-          }
-          if (m.status === "settled" && m.settledAt && !m.paidAt && m.aiCheck !== "checking" && m.aiCheck !== "flagged" && now - (m.aiCheckedAt ?? m.settledAt) > 3_000) {
+            return { ...m, status: "settled" as const, outcome: m.script.outcome, evidence: m.script.evidence, clipAt: m.script.clipAt, settledMinsAgo: 0, settledAt: now };
+          if (m.status === "settled" && !m.paidAt && m.paidMinsAgo === undefined && !m.dispute && m.aiCheck !== "flagged" && now >= challengeEnds(m)) {
             const wins = s.positions.filter((p) => p.marketId === m.id && p.tx === "confirmed" && p.side === m.outcome);
             for (const p of wins) {
               const back = backToYou(m, p);

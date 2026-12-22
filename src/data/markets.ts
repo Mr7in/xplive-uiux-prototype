@@ -80,6 +80,9 @@ const current: Market[] = [
   // ── Awaiting result: closed, creator has not proposed the outcome yet (5) ──
   // Test creator's running question: closes during a demo session and turns into a "Post your result" task.
   { id: "m-1031", handle: "nordic-slots-god", question: "Will bonus 3 pay over 200×?", rule: "Bonus 3 on the hunt tracker. Multiplier as shown by the game.", status: "open", yesPool: 188, noPool: 412.50, predictors: 141, secondsLeft: 95 },
+  { id: "m-1034", handle: "nordic-slots-god", question: "Will the hunt reach 20 bonuses?", rule: "Bonus count on the hunt tracker when the hunt ends.", status: "open", yesPool: 96, noPool: 61.50, predictors: 58, secondsLeft: 420 },
+  { id: "m-1033", handle: "marblerally", question: "Will any marble leave the track in heat 3?", rule: "Marble fully off the track on camera, before the finish gate.", status: "open", yesPool: 184, noPool: 247.50, predictors: 96, secondsLeft: 262, script: { outcome: "NO", evidence: "All eight marbles finished heat 3", clipAt: "1:59:02" } },
+  { id: "m-1032", handle: "marblerally", question: "Will the photo finish go to blue?", rule: "Official photo-finish replay of heat 2 as shown on stream.", status: "awaiting", yesPool: 141, noPool: 118.50, predictors: 74, closedMinsAgo: 2 },
   { id: "m-1011", handle: "nordic-slots-god", question: "Will the next bonus buy pay over 100×?", rule: "Next bonus buy on stream after this question closes. Multiplier as shown by the game.", status: "awaiting", yesPool: 522.50, noPool: 335, predictors: 233, closedMinsAgo: 4 },
   { id: "m-1012", handle: "ashokafor", question: "Will Ash win this ranked match?", rule: "Settles on the end-of-match screen.", status: "awaiting", yesPool: 1065, noPool: 645, predictors: 744, closedMinsAgo: 9 },
   { id: "m-1013", handle: "novadrift", question: "Will Nova reach Grand Champion tonight?", rule: "Rank shown in the in-game profile before the stream ends.", status: "awaiting", yesPool: 244, noPool: 365.50, predictors: 296, closedMinsAgo: 18 },
@@ -117,9 +120,9 @@ const past = (
 ): Market => ({ id, handle, question, rule, status: "settled", outcome, yesPool, noPool, predictors, closedMinsAgo, settledMinsAgo: closedMinsAgo - resolveAfter, paidMinsAgo: closedMinsAgo - resolveAfter - payAfter, evidence, clipAt, ...extra });
 
 export const history: Market[] = [
-  // AI flagged this creator result: payout held for review (shown to viewers, the creator and admins).
-  past("m-0950", "nordic-slots-god", "Will bonus 5 pay over 50×?", "Bonus 5 on the hunt tracker, multiplier as shown by the game.", "YES", 212, 341, 176, 19, 4, 0, "Creator: bonus 5 paid 52×", "1:22:10",
-    { aiCheck: "flagged", paidMinsAgo: undefined, aiFlag: { reason: "The 52× in the clip is bonus 6. The tracker shows bonus 5 at 38×.", seenAt: "1:22:10", reviewEta: "within 30 min" } }),
+  // Result posted a few minutes before load: these sit in the challenge period, so winners are not paid yet.
+  past("m-0950", "nordic-slots-god", "Will bonus 5 pay over 50×?", "Bonus 5 on the hunt tracker, multiplier as shown by the game.", "YES", 212, 341, 176, 19, 4, 0, "Bonus 5 paid 52×", "1:22:10", { paidMinsAgo: undefined }),
+  past("m-0951", "marblerally", "Will heat 2 finish in under 40 seconds?", "Race clock on screen, first marble through the gate.", "YES", 188, 263.5, 121, 11, 3, 0, "First marble through the gate at 37.4 s", "1:44:19", { paidMinsAgo: undefined }),
   past("m-0901", "marblerally", "Will the green marble win heat 2?", "Official finish of heat 2 as shown on stream.", "NO", 402, 377.5, 188, 41, 6, 2, "Green finished 3rd, photo finish replay", "1:31:08"),
   past("m-0902", "marblerally", "Will any marble leave the track in heat 1?", "Marble fully off the track on camera.", "YES", 233, 301, 151, 88, 5, 3, "Teal marble off the banked turn", "1:04:51"),
   past("m-0903", "marblerally", "Will last night's champion win the final?", "Final heat finish order.", "NO", 615, 284, 247, 1_510, 7, 2, "Champion finished 4th in the final", "2:46:02"),

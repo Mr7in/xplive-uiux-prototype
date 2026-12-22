@@ -32,23 +32,38 @@ export function useRequireAuth() {
   return React.useCallback((fn: () => void) => (user ? fn() : auth.open("signin")), [user, auth]);
 }
 
+/**
+ * Log in, or sign up in three short steps:
+ *   1. email + password (no name field: asking for a "name" here read as "real name" in testing)
+ *   2. "Almost there": we sent a link, the account is not active until it is clicked
+ *   3. how people see you: display name + username, each explained
+ * PLACEHOLDER: auth API (sign-up, verification email sent from "xp.live <noreply@xp.live>", profile).
+ * The mock finishes sign-up by logging in as the test viewer.
+ */
 export function AuthForm({ initial = "signin", onDone }: { initial?: Mode; onDone?: () => void }) {
   const { signIn } = useStore();
   const nav = useNavigate();
   const [mode, setMode] = React.useState<Mode>(initial);
+  const [step, setStep] = React.useState<"form" | "sent" | "profile">("form");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [adult, setAdult] = React.useState(false);
+  const [display, setDisplay] = React.useState("");
+  const [handle, setHandle] = React.useState("");
   const [show, setShow] = React.useState(false);
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => { setMode(initial); }, [initial]);
+  React.useEffect(() => { setMode(initial); setStep("form"); }, [initial]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!email.includes("@")) return setError("Enter the email address you signed up with.");
+    if (!email.includes("@")) return setError(mode === "signup" ? "Enter your email address." : "Enter the email address you signed up with.");
     if (password.length < 6) return setError("Passwords are at least 6 characters.");
-    if (mode === "signup") return setError("New sign-ups open soon. Log in with an existing account for now.");
+    if (mode === "signup") {
+      if (!adult) return setError("Confirm you are 18 or older and accept the terms to continue.");
+      return setStep("sent");
+    }
     setBusy(true);
     window.setTimeout(() => {
       setBusy(false);
@@ -59,18 +74,49 @@ export function AuthForm({ initial = "signin", onDone }: { initial?: Mode; onDon
     }, 350);
   };
 
+  if (mode === "signup" && step === "sent") {
+    return (
+      <div className="grid gap-4">
+        <div>
+          <p className="font-display text-xl font-bold">Almost there. Check your email.</p>
+          <p className="mt-1.5 text-sm text-label">We sent a link to <b className="text-foreground">{email}</b>. Click it to finish creating your account. The link works for one hour.</p>
+        </div>
+        <p className="text-sm text-muted-foreground">Nothing in your inbox? Look in spam, or <button type="button" className="text-label underline underline-offset-2 hover:text-foreground" onClick={() => setError("We sent the link again.")}>send it again</button>.</p>
+        {error && <p role="status" className="rounded-lg bg-secondary px-3 py-2 text-sm">{error}</p>}
+        <Button variant="outline" onClick={() => { setError(""); setStep("profile"); }}>Preview: I clicked the link</Button>
+      </div>
+    );
+  }
+  if (mode === "signup" && step === "profile") {
+    const okHandle = /^[a-zA-Z0-9_-]{3,25}$/.test(handle);
+    return (
+      <form className="grid gap-4" noValidate onSubmit={(e) => { e.preventDefault(); if (!okHandle) return setError("A username is 3 to 25 letters, numbers, underscores or hyphens."); signIn("test.viewer@xplive.com"); onDone?.(); }}>
+        <div>
+          <p className="font-display text-xl font-bold">How should people see you?</p>
+          <p className="mt-1 text-sm text-label">Your email is confirmed. You can change both of these later.</p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="auth-display">Display name</Label>
+          <Input id="auth-display" value={display} onChange={(e) => setDisplay(e.target.value.slice(0, 30))} autoFocus />
+          <p className="text-xs text-muted-foreground">Shown next to your chat messages. It doesn’t have to be your real name.</p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="auth-handle">Username</Label>
+          <div className="flex items-center gap-2"><span className="text-muted-foreground">@</span><Input id="auth-handle" autoComplete="username" value={handle} onChange={(e) => setHandle(e.target.value.trim().slice(0, 25))} /></div>
+          <p className="text-xs text-muted-foreground">Your public address, xp.live/@{handle || "username"}. 3 to 25 letters, numbers, underscores or hyphens.</p>
+        </div>
+        {error && <p role="alert" className="rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral-soft">{error}</p>}
+        <Button type="submit" size="lg">Finish</Button>
+      </form>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-2">
         <Label htmlFor="auth-email">Email</Label>
         <Input id="auth-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
       </div>
-      {mode === "signup" && (
-        <div className="grid gap-2">
-          <Label htmlFor="auth-handle">Username</Label>
-          <Input id="auth-handle" autoComplete="username" placeholder="3–25 letters, numbers or underscores" />
-        </div>
-      )}
       <div className="grid gap-2">
         <div className="flex items-center justify-between">
           <Label htmlFor="auth-password">Password</Label>
@@ -85,11 +131,12 @@ export function AuthForm({ initial = "signin", onDone }: { initial?: Mode; onDon
       </div>
       {mode === "signup" && (
         <label className="flex items-start gap-3 text-sm text-label">
-          <Checkbox className="mt-0.5" /> I’m 18 or older (required to predict or watch casino categories). I accept the Terms and Privacy Policy.
+          <Checkbox className="mt-0.5" checked={adult} onCheckedChange={(v) => setAdult(v === true)} /> I’m 18 or older and I accept the Terms and Privacy Policy.
         </label>
       )}
       {error && <p role="alert" className="rounded-lg bg-coral/10 px-3 py-2 text-sm text-coral-soft">{error}</p>}
       <Button type="submit" size="lg" disabled={busy}>{busy ? "Checking…" : mode === "signin" ? "Log in" : "Create account"}</Button>
+      {mode === "signup" && <p className="text-center text-xs text-muted-foreground">Next: confirm your email, then pick a username.</p>}
       <p className="text-center text-sm text-muted-foreground">
         {mode === "signin" ? "New to xp.live? " : "Already have an account? "}
         <button type="button" className="font-semibold text-foreground underline underline-offset-2" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); }}>
@@ -108,7 +155,7 @@ export function SignInDialog() {
         <DialogHeader className="items-start">
           <LogoMark size={40} className="mb-2" />
           <DialogTitle>{mode === "signup" ? "Join xp.live" : "Welcome back"}</DialogTitle>
-          <DialogDescription>{mode === "signup" ? "Follow creators, chat and call what happens next." : "Log in to chat, follow creators and predict."}</DialogDescription>
+          <DialogDescription>{mode === "signup" ? "Watch live, chat and call what happens next." : "Log in to chat, follow creators and predict."}</DialogDescription>
         </DialogHeader>
         <AuthForm initial={mode ?? "signin"} onDone={close} />
       </DialogContent>

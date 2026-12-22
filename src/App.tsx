@@ -30,7 +30,6 @@ import PredictionDetail from "@/pages/PredictionDetail";
 import { ReceiptProvider } from "@/components/trust";
 import StudioDashboard from "@/pages/studio/Dashboard";
 import StudioPredictions from "@/pages/studio/Predictions";
-import ProposeResult from "@/pages/studio/ProposeResult";
 import StudioCompanion from "@/pages/studio/Companion";
 import Companion from "@/pages/companion/Companion";
 import * as S from "@/pages/studio/Tools";
@@ -59,7 +58,6 @@ export default function App() {
                 <Route index element={<StudioDashboard />} />
                 <Route path="stream" element={<S.StreamSetup />} />
                 <Route path="predictions" element={<StudioPredictions />} />
-                <Route path="predictions/:id/result" element={<ProposeResult />} />
                 <Route path="companion" element={<StudioCompanion />} />
                 <Route path="content" element={<S.Content />} />
                 <Route path="clips" element={<S.Clips />} />

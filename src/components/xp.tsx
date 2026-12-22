@@ -196,9 +196,6 @@ export function MarketCard({ m, className }: { m: Market; className?: string }) 
         <span className="text-muted-foreground">{compactUSDC(pool(m))} · {fmt(m.predictors)}</span>
         <span className="text-no">{100 - p}% NO</span>
       </div>
-      {m.status !== "voided" && m.status !== "awaiting" && (
-        <p className="inline-flex items-center gap-1 text-[11px] text-label"><AiMarkIcon className="h-3 w-3 text-foreground" />{m.aiCheck === "flagged" ? "AI flagged the result · held for review" : m.status === "settled" && m.aiCheck === "checking" ? "AI checking the result" : "Checked by AI"}</p>
-      )}
       {m.status === "open" && (
         <div className="grid grid-cols-2 gap-2">
           <span className="rounded-lg bg-yes-tint px-3 py-2 text-sm font-semibold text-yes">Yes <span className="float-right font-mono text-xs leading-5">{multiplier(m, "YES").toFixed(2)}×</span></span>

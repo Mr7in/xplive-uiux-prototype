@@ -10,12 +10,11 @@ import { useStore, backToYou, type Position, type PosState } from "@/lib/store";
 import { multiplier, type Market, type Side } from "@/data/markets";
 import { streamerByHandle } from "@/data/streamers";
 import { NETWORK, short } from "@/lib/chain";
-import { at, clock, closedAt, disputeLine, paidAt, settledAt, trackRecord, when, winners, sideCounts } from "@/lib/ledger";
+import { at, challengeEnds, clock, closedAt, disputeLine, paidAt, resultDue, settledAt, span, stageOf, trackRecord, when, winners, sideCounts } from "@/lib/ledger";
 import { durLabel } from "@/lib/autoclip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StreamThumb } from "@/components/xp";
-import { AiBadge, AiCheckProgress, aiChecking, aiFlagged } from "@/components/ai";
 import { TxLink } from "@/components/WalletDialogs";
 import { cn, fmt, fmtUSD2, fmtUSDC } from "@/lib/utils";
 
@@ -49,16 +48,27 @@ export function PositionSteps({ tx, className }: { tx: PosState; className?: str
 
 /* ───────────────────────── Outcome of a position ───────────────────────── */
 
+/**
+ * What a prediction is doing right now, in the viewer's words. Follows the question's stage (lib/ledger stageOf):
+ * open > awaiting (waiting for the result) > challenge (result posted, not final yet) > won / lost,
+ * with held (a challenge is being reviewed) and refunded on the side.
+ */
 export function positionOutcome(m: Market, p: Position) {
   const est = backToYou(m, p);
+  const stage = stageOf(m);
   if (p.tx === "failed") return { key: "failed", label: "Not placed", back: 0, line: "Nothing left your balance" };
-  if (m.status === "open") return { key: "open", label: "Open", back: est, line: `Estimated ${fmtUSDC(est)} back if ${p.side} wins` };
-  if (m.status === "awaiting") return { key: "awaiting", label: "Waiting for result", back: est, line: `${fmtUSDC(est)} back if ${p.side} wins (locked)` };
-  if (aiFlagged(m)) return { key: "held", label: "Held for review", back: est, line: `AI flagged the result · a person reviews it ${m.aiFlag?.reviewEta ?? "soon"}` };
-  if (aiChecking(m)) return { key: "awaiting", label: "AI checking", back: est, line: `Result ${m.outcome} posted · AI checking before payout` };
-  if (m.status === "voided") return { key: "refunded", label: "Refunded", back: p.amount, line: `${fmtUSDC(p.amount)} returned` };
-  if (m.dispute) return { key: "held", label: "Under review", back: 0, line: "A dispute is open. Payouts are held." };
-  if (m.outcome === p.side) return { key: "won", label: "Won", back: est, line: paidAt(m) && paidAt(m)! <= Date.now() ? `${fmtUSDC(est)} back to you` : `${fmtUSDC(est)} back to you · paying` };
+  if (stage === "open") return { key: "open", label: "Answers open", back: est, line: `Estimated ${fmtUSDC(est)} back if ${p.side} wins` };
+  if (stage === "result") return { key: "awaiting", label: "Waiting for the result", back: est, line: `${fmtUSDC(est)} back if ${p.side} wins (locked)` };
+  if (stage === "void") return { key: "refunded", label: "Refunded", back: p.amount, line: `${fmtUSDC(p.amount)} returned` };
+  if (stage === "held") return { key: "held", label: "Under review", back: est, line: "A challenge is being reviewed. Payouts wait until it is decided." };
+  const right = m.outcome === p.side;
+  if (stage === "challenge") {
+    const until = clock(challengeEnds(m));
+    return right
+      ? { key: "challenge", label: "Winning", back: est, line: `${fmtUSDC(est)} back if the result stands · final at ${until}` }
+      : { key: "challenge", label: "Losing", back: 0, line: `Result ${m.outcome} · can be challenged until ${until}` };
+  }
+  if (right) return { key: "won", label: "Won", back: est, line: `${fmtUSDC(est)} back to you` };
   return { key: "lost", label: "Lost", back: 0, line: `Result ${m.outcome}` };
 }
 
@@ -124,7 +134,13 @@ function Receipt({ id, onNavigate }: { id: string; onNavigate: () => void }) {
           <Row k="Your pick"><SideText side={p.side} /></Row>
           <Row k="Stake" mono>{fmtUSDC(p.amount)}</Row>
           {o.key === "open" || o.key === "awaiting" ? (
-            <Row k="Estimated return" mono>{fmtUSDC(o.back)}<span className="block font-sans text-xs text-muted-foreground">{o.key === "open" ? "Moves until the question closes" : "Locked at close"}</span></Row>
+            <Row k={o.key === "open" ? "Estimated back" : "Back if you are right"} mono>{fmtUSDC(o.back)}<span className="block font-sans text-xs text-muted-foreground">{o.key === "open" ? "Moves until answers close" : "Locked when answers closed"}</span></Row>
+          ) : o.key === "challenge" ? (
+            <>
+              <Row k="Result"><SideText side={m.outcome!} /> <span className="text-muted-foreground">· not final yet</span></Row>
+              <Row k={o.back ? "Back if the result stands" : "Back to you"} mono>{o.back ? <span className="font-bold text-neon">{fmtUSDC(o.back)}</span> : "0.00 USDC"}</Row>
+              <Row k="Final at" mono>{clock(challengeEnds(m))}<span className="block font-sans text-xs text-muted-foreground">in {span(challengeEnds(m) - Date.now())}</span></Row>
+            </>
           ) : o.key === "won" ? (
             <Row k="Back to you" mono><span className="font-bold text-neon">{fmtUSDC(o.back)}</span><span className="block text-xs text-neon">+{fmtUSD2(o.back - p.amount)} profit</span></Row>
           ) : o.key === "refunded" ? (
@@ -132,13 +148,14 @@ function Receipt({ id, onNavigate }: { id: string; onNavigate: () => void }) {
           ) : o.key === "lost" ? (
             <Row k="Back to you" mono>0.00 USDC</Row>
           ) : o.key === "held" ? (
-            <Row k="Back to you">Held during review</Row>
+            <Row k="Back if the result stands" mono>{fmtUSDC(o.back)}</Row>
           ) : null}
           <Row k="Placed">{when(placed)}</Row>
-          <Row k="Status">{p.tx === "confirmed" ? o.label : <PositionSteps tx={p.tx} className="justify-end" />}</Row>
+          <Row k="Status">{p.tx === "confirmed" ? (o.key === "challenge" ? "Result posted · challenge period" : o.label) : <PositionSteps tx={p.tx} className="justify-end" />}</Row>
           <Row k="Transaction"><span className="flex flex-col items-end gap-1">{p.tx === "failed" ? <span className="text-xs text-muted-foreground">No transaction</span> : <><CopyHash hash={p.txHash} />{p.tx === "confirmed" ? <span onClick={onNavigate}><TxLink hash={p.txHash} label={`View on Polygonscan${NETWORK.testnet ? " (testnet)" : ""}`} className="font-sans" /></span> : <TxLink hash={p.txHash} pending />}</>}</span></Row>
         </dl>
-        {(m.status === "settled" || m.status === "voided" || m.status === "awaiting") && <ResolutionBlock m={m} className="mt-5" />}
+        <StageBar m={m} labels className="mt-5" />
+        {(m.status === "settled" || m.status === "voided" || m.status === "awaiting") && <ResolutionBlock m={m} className="mt-4" />}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-4 text-sm">
         <Link to={`/predictions/${p.id}`} onClick={onNavigate} className="font-semibold text-foreground underline underline-offset-2">See full details</Link>
@@ -167,8 +184,8 @@ export function EvidenceButton({ m }: { m: Market }) {
           <DialogHeader>
             <DialogTitle>Evidence · {m.question}</DialogTitle>
             <DialogDescription>{m.clip
-              ? <>Cut from {s.name}’s stream when the result was posted: {durLabel(m.clip.sec)}, {m.clip.start} to {m.clip.end}. This is the clip the AI checked.</>
-              : <>{m.evidence}, at stream time {m.clipAt}. This is the moment the AI checked.</>}</DialogDescription>
+              ? <>Cut from {s.name}’s stream when the result was posted: {durLabel(m.clip.sec)}, {m.clip.start} to {m.clip.end}.</>
+              : <>{m.evidence}, at stream time {m.clipAt}.</>}</DialogDescription>
           </DialogHeader>
           <StreamThumb s={{ ...s, live: true }} frame={3} className="rounded-lg">
             <span className="absolute bottom-2 left-2 rounded bg-black/80 px-2 py-0.5 font-mono text-xs text-white">{m.clip ? `${m.clip.start} – ${m.clip.end}` : m.clipAt}</span>
@@ -182,6 +199,7 @@ export function EvidenceButton({ m }: { m: Market }) {
 
 /* ───────────────────────── Resolution block ───────────────────────── */
 
+/** Who decided, when, on what, and what happens to the money. One block, used wherever a closed question is shown. */
 export function ResolutionBlock({ m, className }: { m: Market; className?: string }) {
   const s = streamerByHandle(m.handle);
   const [, force] = React.useReducer((x: number) => x + 1, 0);
@@ -191,62 +209,65 @@ export function ResolutionBlock({ m, className }: { m: Market; className?: strin
   if (m.status === "awaiting") {
     return (
       <div className={cn("rounded-xl border p-4 text-sm", className)}>
-        <p className="font-semibold">Waiting for {name} to settle</p>
-        <p className="mt-1 text-muted-foreground">AI checks the result before anyone is paid. No result by {clock(closedAt(m) + 3_600_000)}: everyone is refunded.</p>
+        <p className="font-semibold">Waiting for {name} to post the result</p>
+        <p className="mt-1 text-muted-foreground">No result by {clock(resultDue(m))}: the question is cancelled and everyone is refunded.</p>
       </div>
     );
   }
   if (m.status === "voided") {
+    const empty = m.predictors === 0 || m.yesPool + m.noPool === 0;
     return (
       <div className={cn("rounded-xl border p-4", className)}>
         <dl className="text-sm">
-          <Line k="Result"><span className="font-semibold">Voided</span></Line>
-          <Line k="Voided by">{name}</Line>
+          <Line k="Result"><span className="font-semibold">{empty ? "Closed with no answers" : "Cancelled"}</span></Line>
+          {!empty && <Line k="Cancelled by">{name}</Line>}
           <Line k="Reason">{m.voidReason}</Line>
-          <Line k="Refunds">All {fmt(m.predictors)} stakes returned</Line>
+          {!empty && <Line k="Refunds">All {fmt(m.predictors)} stakes returned</Line>}
         </dl>
       </div>
     );
   }
   if (m.status !== "settled") return null;
-  const checking = aiChecking(m);
-  if (aiFlagged(m) && m.aiFlag) {
-    return (
-      <div className={cn("rounded-xl border border-warn/40 p-4", className)}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-lg font-bold">{by} posted {m.outcome}</span>
-          <AiBadge flagged size="sm" />
-        </div>
-        <div className="mt-3 rounded-lg bg-warn/10 px-3 py-2 text-sm">
-          <p className="font-semibold text-warn">AI couldn’t confirm this result</p>
-          <p className="mt-0.5 text-label">{m.aiFlag.reason}</p>
-        </div>
-        <dl className="mt-2 text-sm">
-          <Line k="Payout">Held. A person at xp.live reviews the clip {m.aiFlag.reviewEta}.</Line>
-          <Line k="Next">If the result stands, winners are paid. If not, it’s corrected and the right side is paid.</Line>
-          <Line k="Evidence"><EvidenceButton m={m} /></Line>
-        </dl>
-      </div>
-    );
-  }
+  const stage = stageOf(m);
   const d = disputeLine(m);
   const paid = paidAt(m);
-  const paying = !paid || paid > Date.now();
+  const ends = challengeEnds(m);
   return (
-    <div className={cn("rounded-xl border p-4", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={cn("font-display text-lg font-bold", m.outcome === "YES" ? "text-yes" : "text-no")}>Result: {m.outcome}</span>
-        <AiBadge checking={checking} size="sm" />
+    <div className={cn("rounded-xl border p-4", stage === "held" && "border-warn/40", className)}>
+      <p className={cn("font-display text-lg font-bold", m.outcome === "YES" ? "text-yes" : "text-no")}>Result: {m.outcome}{stage === "challenge" && <span className="ml-2 align-middle font-sans text-xs font-normal text-muted-foreground">not final yet</span>}</p>
+      <dl className="mt-2 text-sm">
+        <Line k="Posted by">{by}{m.settledByMod && <span className="text-muted-foreground"> (mod)</span>} <span className="tabular text-muted-foreground">· {clock(settledAt(m))}</span></Line>
+        {m.clipAt && <Line k="Evidence"><EvidenceButton m={m} /></Line>}
+        <Line k="Challenges">{stage === "challenge" ? <>Open until <span className="tabular">{clock(ends)}</span> · {span(ends - Date.now())} left</> : d.text}</Line>
+        <Line k="Payout">{stage === "held" ? "Waits until the challenge is decided" : stage === "challenge" ? <>{fmt(winners(m))} winners are paid at <span className="tabular">{clock(ends)}</span> if nobody challenges</> : <>{fmt(winners(m))} winners paid · <span className="tabular">{clock(paid!)}</span></>}</Line>
+      </dl>
+    </div>
+  );
+}
+
+/* ───────────────────────── Stage bar ───────────────────────── */
+
+const STAGE_STEPS = ["Open", "Closed", "Result", "Paid"] as const;
+/**
+ * The short progress bar shown on every question: Open > Closed > Result > Paid.
+ * A condensed version of the "What happened" steps on the prediction page.
+ */
+export function StageBar({ m, labels = false, className }: { m: Market; labels?: boolean; className?: string }) {
+  const stage = stageOf(m);
+  if (stage === "void") return labels ? <p className={cn("text-xs text-muted-foreground", className)}>Cancelled · stakes refunded</p> : null;
+  // Index of the step that is happening now. Paid = every step done.
+  const cur = stage === "open" ? 0 : stage === "result" ? 1 : stage === "paid" ? 4 : 2;
+  const text = stage === "open" ? "Answers open" : stage === "result" ? "Answers closed · waiting for the result" : stage === "challenge" ? `Result ${m.outcome} · final at ${clock(challengeEnds(m))}` : stage === "held" ? "Result under review" : `Paid ${clock(paidAt(m)!)}`;
+  return (
+    <div className={className} role="img" aria-label={`Progress: ${text}`}>
+      <div className="grid grid-cols-4 gap-1">
+        {STAGE_STEPS.map((st, i) => (
+          <div key={st} className="min-w-0">
+            <div className={cn("h-1 rounded-full", i < cur ? "bg-foreground/70" : i === cur ? (stage === "held" ? "bg-warn" : "bg-lime") : "bg-secondary")} />
+            {labels && <p className={cn("mt-1 truncate text-[11px]", i === cur ? "font-semibold text-foreground" : i < cur ? "text-label" : "text-muted-foreground")}>{st}</p>}
+          </div>
+        ))}
       </div>
-      {checking ? <AiCheckProgress m={m} by={by} className="mt-3" /> : (
-        <dl className="mt-2 text-sm">
-          <Line k="Settled by">{by}{m.settledByMod && <span className="text-muted-foreground"> (mod)</span>} <span className="font-mono tabular text-muted-foreground">· {clock(settledAt(m))}</span></Line>
-          <Line k="AI check"><span className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5 text-neon" strokeWidth={3} /> Matches the rule</span></Line>
-          <Line k="Evidence"><EvidenceButton m={m} /></Line>
-          <Line k="Dispute">{d.text}</Line>
-          <Line k="Payout">{m.dispute ? "Held until the dispute is decided" : paying ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Paying {fmt(winners(m))} winners</span> : <>{fmt(winners(m))} winners paid · {clock(paid!)}</>}</Line>
-        </dl>
-      )}
     </div>
   );
 }
@@ -273,7 +294,7 @@ export function TrackRecordLine({ handle, className }: { handle: string; classNa
   if (!t.resolved) return <p className={cn("text-sm text-muted-foreground", className)}>No questions settled yet.</p>;
   return (
     <p className={cn("text-sm text-label", className)}>
-      <span className="font-mono tabular text-foreground">{t.resolved}</span> questions settled, all checked by AI · <span className="font-mono tabular text-foreground">{t.disputesRaised}</span> {t.disputesRaised === 1 ? "dispute" : "disputes"} raised, <span className="font-mono tabular text-foreground">{t.disputesUpheld}</span> upheld{t.medianCloseToPayout > 0 && <> · <span className="whitespace-nowrap">median <span className="font-mono tabular text-foreground">{t.medianCloseToPayout} min</span></span> from close to payout</>}
+      <span className="font-mono tabular text-foreground">{t.resolved}</span> questions settled · <span className="font-mono tabular text-foreground">{t.disputesRaised}</span> {t.disputesRaised === 1 ? "challenge" : "challenges"} raised, <span className="font-mono tabular text-foreground">{t.disputesUpheld}</span> upheld{t.medianCloseToPayout > 0 && <> · <span className="whitespace-nowrap">median <span className="font-mono tabular text-foreground">{t.medianCloseToPayout} min</span></span> from close to payout</>}
     </p>
   );
 }
@@ -282,8 +303,8 @@ export function TrackRecordGrid({ handle }: { handle: string }) {
   const t = useTrackRecord(handle);
   const items = [
     ["Settled", String(t.resolved)],
-    ["Disputes raised", String(t.disputesRaised)],
-    ["Disputes upheld", String(t.disputesUpheld)],
+    ["Challenges", String(t.disputesRaised)],
+    ["Upheld", String(t.disputesUpheld)],
     ["Close to payout", t.medianCloseToPayout ? `${t.medianCloseToPayout} min` : "–"],
   ];
   return (

@@ -69,6 +69,11 @@ export default function Settings() {
             <ToggleRow title="Someone mentions me in chat" defaultChecked />
             <ToggleRow title="Email digest" body="Weekly summary of your predictions." />
           </CardContent></Card>
+          {/* Creators: result reminders. PLACEHOLDER: notification preferences; a reminder is never sent once the result is posted. */}
+          <Card className="mt-4"><CardHeader><CardTitle>If you stream</CardTitle><CardDescription>Reminders to post the result of your questions. You always see them on the control deck.</CardDescription></CardHeader><CardContent>
+            <ToggleRow title="Email me when a result is needed" body="Sent when answers close, and once more 15 minutes before the question is cancelled. Never after you have posted the result." defaultChecked />
+            <ToggleRow title="No result emails while I’m live" body="While you are streaming, the control deck and your phone tell you instead." defaultChecked />
+          </CardContent></Card>
         </TabsContent>
         <TabsContent value="privacy">
           <Card><CardContent className="pt-5">

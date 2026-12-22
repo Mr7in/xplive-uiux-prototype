@@ -101,9 +101,9 @@ function PicPaid() {
 function PicDispute() {
   return (
     <Frame>
-      <div className="flex items-center gap-2 text-sm font-semibold"><Scale className="h-4 w-4" /> Dispute this result</div>
+      <div className="flex items-center gap-2 text-sm font-semibold"><Scale className="h-4 w-4" /> Challenge this result</div>
       <dl className="mt-3 space-y-1.5 text-sm">
-        <div className="flex justify-between gap-3"><dt className="text-label">Window</dt><dd>{DISPUTE_WINDOW_MIN / 60} hours</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-label">Window</dt><dd>{DISPUTE_WINDOW_MIN} minutes</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-label">Bond</dt><dd className="text-right">5.00 USDC, back if you’re right</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-label">Reviewed by</dt><dd>A person at xp.live</dd></div>
       </dl>
@@ -157,17 +157,16 @@ function Steps({ steps, start = 1 }: { steps: Step[]; start?: number }) {
 }
 
 export default function HowItWorks() {
-  usePageMeta("How it works", "Who settles results, how AI checks them, how payouts, disputes, top-ups and withdrawals work.");
+  usePageMeta("How it works", "Who posts results, how the challenge period, payouts, top-ups and withdrawals work.");
   const { markets } = useStore();
   const st = ledgerStats(markets);
 
   const play: Step[] = [
     { title: "The creator asks", body: "A YES or NO question about the stream, with one rule for how it’s decided.", pic: <PicAsk /> },
     { title: "You pick a side", body: "Choose YES or NO and a stake. Your payout is an estimate until the question closes, then it locks.", pic: <PicPick /> },
-    { title: "The creator or a mod settles", body: "When it’s decided on stream, they hold YES or NO. A clip of the moment is attached automatically.", pic: <PicSettle /> },
-    { title: "AI double-checks", body: "Before anyone is paid, AI watches the clip and checks the result against the rule. If it doesn’t match, the payout is held for a person to review.", pic: <PicCheck /> },
-    { title: "xp.live pays the winners", body: "Winners share the pool, less a 4% fee (3% platform, 1% creator). Usually in your wallet within minutes.", pic: <PicPaid /> },
-    { title: "Think it’s wrong? Dispute it", body: "You have 2 hours after the result. Payouts on that question are held until a person decides.", pic: <PicDispute /> },
+    { title: "The creator posts the result", body: "When answers close and it’s decided on stream, the creator or a mod posts Yes or No.", pic: <PicSettle /> },
+    { title: "30 minutes to challenge", body: "The result is not final yet. Anyone who answered can challenge it. If someone does, payouts wait until a person at xp.live decides.", pic: <PicDispute /> },
+    { title: "xp.live pays the winners", body: "When the 30 minutes end, winners share the pool, less a 4% fee (3% platform, 1% creator). It lands in your wallet.", pic: <PicPaid /> },
   ];
   const money: Step[] = [
     { title: "Add funds", body: "Card, Apple Pay or Google Pay. Circle converts it to USDC for you. Already hold USDC? Send it or connect a wallet.", pic: <PicFunds /> },
@@ -178,9 +177,8 @@ export default function HowItWorks() {
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
       <header className="max-w-2xl">
         <h1 className="font-display text-4xl font-bold md:text-5xl">How it works</h1>
-        <p className="mt-3 text-lg text-label">Creators settle their own questions. AI double-checks every result before anyone is paid.</p>
+        <p className="mt-3 text-lg text-label">Creators post the result of their own questions. Every result can be challenged for 30 minutes before anyone is paid.</p>
         <p className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 text-foreground"><AiMarkIcon className="h-4 w-4" /> Checked by AI</span>
           <span><span className="font-mono tabular text-foreground">{fmt(st.settledThisWeek)}</span> results this week</span>
           <span>median <span className="font-mono tabular text-foreground">{st.medianPayoutMin} min</span> to payout</span>
         </p>
@@ -189,9 +187,9 @@ export default function HowItWorks() {
       <section className="mt-14" aria-label="How a question plays out"><Steps steps={play} /></section>
 
       <h2 className="mt-20 border-t pt-10 font-display text-xl font-bold">Your money</h2>
-      <section className="mt-8" aria-label="Your money"><Steps steps={money} start={7} /></section>
+      <section className="mt-8" aria-label="Your money"><Steps steps={money} start={6} /></section>
 
-      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who settled it and the AI check, is on the <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Predictions</Link> page.</p>
+      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who posted it and when it was paid, is on the <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Predictions</Link> page.</p>
     </div>
   );
 }

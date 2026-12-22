@@ -9,8 +9,9 @@ import { categoryBySlug } from "@/data/categories";
 import { LivePlayer, type PlayerHandle } from "@/components/LivePlayer";
 import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
-import { PredictPanel } from "@/components/PredictPanel";
-import { PinnedQuestion, StreamChat } from "@/components/StreamChat";
+import { PinnedQuestions, StreamChat } from "@/components/StreamChat";
+import { QuestionTimeline, useChannelTimeline } from "@/components/QuestionTimeline";
+import { DeckBoard } from "@/components/deck";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -22,11 +23,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Textarea } from "@/components/ui/textarea";
 import { cn, compact, fmt, fmtUSDC, timeLeft } from "@/lib/utils";
 import { closedAt, when } from "@/lib/ledger";
-import { ResolutionBlock, SideText, TrackRecordGrid, TrackRecordLine, positionOutcome } from "@/components/trust";
-import { pool, type Market } from "@/data/markets";
+import { TrackRecordLine } from "@/components/trust";
 import NotFound from "./NotFound";
-import { ResultTask, useCreatorTasks } from "@/components/creatorTasks";
-import { RunningQuestion } from "./studio/Predictions";
 
 function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnType<typeof streamerByHandle>>; theatre: boolean; onTheatre: () => void; className?: string }) {
   const [playing, setPlaying] = React.useState(true);
@@ -123,38 +121,19 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
   );
 }
 
-/** Live question tab when nothing is open: never a blank rail. */
+/** A channel that has never asked a question: never a blank rail. */
 function NoQuestion({ s }: { s: Streamer }) {
-  const { markets, positions, user } = useStore();
+  const { markets } = useStore();
   const guard = useRequireAuth();
-  const past = markets.filter((m) => m.handle === s.handle && (m.status === "settled" || m.status === "voided")).sort((a, b) => closedAt(b) - closedAt(a)).slice(0, 3);
   const openElsewhere = streamers
     .filter((x) => x.live && x.handle !== s.handle && markets.some((m) => m.handle === x.handle && m.status === "open"))
     .sort((a, b) => Number(b.category === s.category) - Number(a.category === s.category) || b.viewers - a.viewers)
     .slice(0, 3);
   return (
     <div className="rounded-2xl border bg-card p-5">
-      <p className="font-display text-lg font-semibold">{s.name} hasn’t opened a question yet.</p>
+      <p className="font-display text-lg font-semibold">{s.name} hasn’t asked a question yet.</p>
       <p className="mt-1 text-sm text-label">Questions appear here during the stream.</p>
       <Button variant="outline" className="mt-3 w-full" onClick={() => guard(() => /* PLACEHOLDER: notification service */ toast.success(`We’ll tell you when ${s.name} opens a question`, { description: "Preview: no notification is actually sent." }))}><Bell /> Notify me when a question opens</Button>
-
-      {past.length > 0 && (
-        <div className="mt-5">
-          <p className="mb-2 text-sm font-semibold">Last {past.length === 1 ? "question" : `${past.length} questions`}</p>
-          <ul className="divide-y rounded-xl border">
-            {past.map((m) => {
-              const mine = user ? positions.find((p) => p.marketId === m.id) : undefined;
-              return (
-                <li key={m.id} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
-                  <span className="min-w-0"><span className="block leading-snug">{m.question}</span><span className="text-xs text-muted-foreground">{when(closedAt(m))}{mine && <> · you picked <SideText side={mine.side} /></>}</span></span>
-                  <MarketStatus m={m} />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
       {openElsewhere.length > 0 && (
         <div className="mt-5">
           <p className="mb-2 text-sm font-semibold">Live now with an open question</p>
@@ -178,71 +157,40 @@ function NoQuestion({ s }: { s: Streamer }) {
   );
 }
 
-function PastQuestions({ s }: { s: Streamer }) {
-  const { markets, positions, user } = useStore();
-  const list = markets.filter((m) => m.handle === s.handle && (m.status === "settled" || m.status === "voided")).sort((a, b) => closedAt(b) - closedAt(a));
-  const [open, setOpen] = React.useState<string | null>(null);
-  return (
-    <div className="space-y-4 rounded-2xl border bg-card p-5">
-      <div>
-        <p className="mb-2 text-sm font-semibold">{s.name}’s track record</p>
-        <TrackRecordGrid handle={s.handle} />
-      </div>
-      {list.length ? (
-        <ul className="divide-y rounded-xl border">
-          {list.map((m) => {
-            const mine = user ? positions.filter((p) => p.marketId === m.id && p.tx !== "failed") : [];
-            const isOpen = open === m.id;
-            return (
-              <li key={m.id}>
-                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.id)} className="flex w-full items-start justify-between gap-3 px-3 py-3 text-left text-sm hover:bg-secondary/50">
-                  <span className="min-w-0">
-                    <span className="block leading-snug">{m.question}</span>
-                    <span className="text-xs text-muted-foreground">{when(closedAt(m))} · pool {fmtUSDC(pool(m))}</span>
-                    {mine.map((p) => { const o = positionOutcome(m, p); return <span key={p.id} className={cn("mt-0.5 block text-xs", o.key === "won" ? "font-semibold text-neon" : "text-label")}>You: <SideText side={p.side} /> {fmtUSDC(p.amount)} · {o.label === "Won" ? `won, ${fmtUSDC(o.back)} back to you` : o.key === "awaiting" ? o.label : o.label.toLowerCase()}</span>; })}
-                  </span>
-                  <MarketStatus m={m} />
-                </button>
-                {isOpen && <div className="px-3 pb-3"><ResolutionBlock m={m} /></div>}
-              </li>
-            );
-          })}
-        </ul>
-      ) : <p className="text-sm text-muted-foreground">{s.name} hasn’t settled a question yet. Results show here with the clip the AI checked.</p>}
-    </div>
-  );
-}
-
-/** Right rail: chat first (streaming first), the live question one tap away and pinned in chat while open. */
-function Rail({ s, active }: { s: Streamer; active?: Market }) {
-  const { handle: ownHandle, todo } = useCreatorTasks();
-  const owner = ownHandle === s.handle;
-  // The creator lands on the question tab while a result is due, so the task is the first thing they see.
-  const [tab, setTab] = React.useState(owner && todo.length ? "question" : "chat");
-  const open = active?.status === "open";
-  React.useEffect(() => { if (owner && todo.length) setTab("question"); }, [owner, todo.length]);
+/**
+ * Right rail: two tabs, Chat and Questions. Chat comes first (streaming first) with the open questions
+ * pinned on top; Questions is the channel's whole timeline. The channel owner gets the control deck's
+ * lanes there instead, so they can ask and post results without leaving their channel page.
+ */
+function Rail({ s }: { s: Streamer }) {
+  const { user } = useStore();
+  const owner = user?.channel === s.handle;
+  const t = useChannelTimeline(s.handle);
+  // The creator lands on their questions while a result is due, so the task is the first thing they see.
+  const [tab, setTab] = React.useState(owner && t.waiting.length ? "questions" : "chat");
+  React.useEffect(() => { if (owner && t.waiting.length) setTab("questions"); }, [owner, t.waiting.length]);
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-3 border-b-0">
         <TabsTrigger value="chat">Chat</TabsTrigger>
-        <TabsTrigger value="question">{owner ? "Your question" : "Live question"}{owner && todo.length ? <span className="rounded bg-warn/20 px-1.5 font-mono text-[11px] text-warn">{todo.length}</span> : open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
-        <TabsTrigger value="past">Past questions</TabsTrigger>
+        <TabsTrigger value="questions">
+          {owner ? "Your questions" : "Questions"}
+          {owner && t.waiting.length ? <span className="rounded bg-warn/20 px-1.5 font-mono text-[11px] text-warn">{t.waiting.length}</span>
+            : t.open.length > 0 && <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular text-foreground"><span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden />{t.open.length}<span className="sr-only"> open</span></span>}
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="chat" className="pt-0" forceMount hidden={tab !== "chat"}>
         <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(480px,62vh)] md:h-[560px] xl:h-[calc(100vh-11rem)] xl:max-h-[760px]"
-          pinned={open && active ? <PinnedQuestion m={active} onOpen={() => setTab("question")} /> : undefined} />
+          pinned={t.open.length ? <PinnedQuestions list={t.open} onOpen={() => setTab("questions")} /> : undefined} />
       </TabsContent>
-      <TabsContent value="question" className="pt-0">
+      <TabsContent value="questions" className="pt-0">
         {owner ? (
-          // Owner view: tasks, not the viewer ticket.
-          <div className="space-y-3">
-            {todo.map((m) => <ResultTask key={m.id} m={m} compact />)}
-            {open && active ? <RunningQuestion m={active} /> : !todo.length && (active ? <PredictPanel m={active} /> : <NoQuestion s={s} />)}
-            <Link to="/markets?view=questions" className="block text-center text-sm text-label underline-offset-2 hover:text-foreground hover:underline">All my questions</Link>
+          <div className="space-y-4">
+            <DeckBoard handle={s.handle} rail />
+            <Link to={`/control/${s.handle}`} className="block text-center text-sm text-label underline-offset-2 hover:text-foreground hover:underline">Open the control deck on your phone or second screen</Link>
           </div>
-        ) : active ? <PredictPanel m={active} /> : <NoQuestion s={s} />}
+        ) : <QuestionTimeline s={s} empty={<NoQuestion s={s} />} />}
       </TabsContent>
-      <TabsContent value="past" className="pt-0"><PastQuestions s={s} /></TabsContent>
     </Tabs>
   );
 }
@@ -260,8 +208,6 @@ export default function Channel() {
   if (!s || !cat) return <NotFound />;
 
   const mine = markets.filter((m) => m.handle === s.handle);
-  // The rail shows the open question, or one that closed in the last 30 minutes (so its result lands in place).
-  const active = mine.find((m) => m.status === "open") ?? mine.filter((m) => Date.now() - closedAt(m) <= 30 * 60_000).sort((a, b) => closedAt(b) - closedAt(a))[0];
   const following = isFollowing(s.handle);
   const isOwner = user?.channel === s.handle;
   const similar = streamers.filter((x) => x.category === s.category && x.handle !== s.handle);
@@ -284,7 +230,7 @@ export default function Channel() {
       </div>
       <div className="flex shrink-0 gap-1.5 md:gap-2">
         {isOwner ? (
-          <Button asChild variant="outline"><Link to="/studio">Open Creator Studio</Link></Button>
+          <Button asChild variant="outline"><Link to={`/control/${s.handle}`}>Control deck</Link></Button>
         ) : (
           <>
             <Button variant={following ? "outline" : "default"} className={cn("max-md:h-9", following ? "max-md:w-9 max-md:px-0" : "max-md:px-3")} aria-label={following ? `Unfollow ${s.name}` : `Follow ${s.name}`} aria-pressed={following}
@@ -337,7 +283,7 @@ export default function Channel() {
     </Tabs>
   );
 
-  const rail = <Rail key={s.handle} s={s} active={active} />;
+  const rail = <Rail key={s.handle} s={s} />;
 
   return (
     <div className={cn("mx-auto px-3 py-4 md:px-5", theatre && wide ? "max-w-none px-0 py-0 md:px-0" : "max-w-[1800px]")}>

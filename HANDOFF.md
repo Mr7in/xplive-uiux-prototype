@@ -175,10 +175,11 @@ Admin (`/admin`): overview, all questions, question review/dispute decision (`/a
 ## Product rules encoded in the UI
 
 - Questions have exactly two outcomes, YES and NO. There is no outcome text field (`AskQuestion` in `pages/studio/Predictions.tsx`).
-- One open question per channel at a time.
-- Creators propose results with buttons, not dropdowns: YES / NO / Void, then evidence or a void reason, then a confirm dialog.
+- Several questions can be open on a channel at once (iteration 7). Each is its own card.
+- Creators post results in two taps on the control deck: Yes / No, then confirm. "Can't be answered" cancels the question and refunds everyone.
 - Unresolved questions auto-void after 60 minutes (shown to creators and admins).
-- Viewers can dispute within 2 hours; disputes hold payouts until an admin decides (uphold, overturn, void) with a mandatory reason.
+- After a result is posted there is a 30-minute challenge period. Winners are paid when it ends. A challenge holds payouts until an admin decides (uphold, overturn, void) with a mandatory reason.
+- A question nobody answered is finished the moment answers close: no result is asked for and there is no challenge period.
 - Every irreversible admin action asks for a reason that goes to the audit log (`ReasonDialog`).
 - Predictions, tips, subscriptions and payouts use USDC on Polygon (Amoy testnet in dev). Predictions are 18+.
 - Chat text is sanitised (`sanitizeChat` strips Zalgo marks and caps length) and clamped (`.chat-safe`) so it can’t break layout.
@@ -269,3 +270,103 @@ Posting a result was hidden: the creator had to find the question on their chann
 | Toast + banner when a question closes | `CreatorTaskWatcher`, `CreatorTaskBanner` | Websocket / push event `question.closed` to the creator (and mods); also a mobile push via the companion app |
 | Task notifications | `useCreatorNotifications` | Notification service; task items resolve when the result is posted or the question auto-voids |
 | 60-min auto-void | `AUTO_VOID_MS` (display only in the mock) | Backend job that voids and refunds unresolved questions |
+
+
+## Iteration 7: one timeline, one control deck (Dec 2026)
+
+Source: the team test of 18 Dec 2026 on production (Martin streaming Battlefield 6, Roman and Igor as viewers), 24 feedback items. Two things came out of it:
+
+- **Streamer:** with the game, xp.live and the phone companion open at once, it was never clear what to do next or where to click, least of all when a question closed.
+- **Viewer:** questions were split over "Live question", "Past questions" and Chat, live ones sat under "Past questions", and the status of a prediction was hard to follow.
+
+Iteration 7 answers both with the same idea: **a question has one life, shown the same way everywhere.**
+
+`Open > Closed > Result > Paid` (plus cancelled). The stage comes from one function, `stageOf()` in `lib/ledger.ts`. Every screen uses it, so a question never has two statuses.
+
+### Settlement now matches production
+
+- Creator posts the result > **30-minute challenge period** > winners paid. No AI check, no evidence-clip wait.
+- `CHALLENGE_MIN = 30` and `challengeEnds(m)` in `lib/ledger.ts`. Results posted during a demo session use a 75-second period (`DEMO_CHALLENGE_MS`) so a tester can follow one prediction to the payout.
+- A question with no answers is finished when answers close (`closeNow` in `lib/store.tsx`, as XP-854).
+- The AI trustmark is switched off in `components/ai.tsx` (the components stay, so it can come back). The auto-clip dialog, the old result page (`/studio/predictions/:id/result`) and hold-to-confirm are removed.
+- All times are the viewer's local time in 24 h, from `clock()` / `when()` in `lib/ledger.ts`. Do not format times anywhere else.
+
+### Viewer: the channel rail (`pages/Channel.tsx`, `components/QuestionTimeline.tsx`)
+
+- Two tabs: **Chat** and **Questions** (was Chat / Live question / Past questions). The Questions tab shows the number of open questions.
+- Questions is one timeline: **Open now** > **Waiting for the result** > **Result posted, not final yet** > **Finished**.
+- **Several open questions**: each is a compact card with countdown, pool, people in and what Yes and No pay. Tapping Yes or No opens the full ticket in place with that side picked (`PredictPanel` with `embedded` and `initialSide`).
+- **My prediction on the channel**: every question I answered shows "You: YES 5.00 · winning · 11.53 back if the result stands" on its row.
+- **Short progress bar** on every closed question (`StageBar` in `components/trust.tsx`). Tapping a row shows details first; "Challenge it" is the last line.
+- Chat pins the open questions on top ("3 questions open · next closes in 0:25", `PinnedQuestions` in `components/StreamChat.tsx`).
+- Chat has a default emote set, so the picker is never empty.
+
+### Viewer: money
+
+- A prediction is **Winning / Losing** during the challenge period, with the amount it pays and the time it becomes final (`positionOutcome` in `components/trust.tsx`). It is no longer "In play".
+- Receipt sheet, My predictions rows and `/predictions/:id` all show "Final at 12:27 · 22 min left" and "Back if the result stands".
+- `/predictions/:id`: steps are placed > answers closed > result posted > challenge period > paid. The challenge action is at the bottom.
+- Wallet (`pages/Wallet.tsx`): balance in one compact band, transactions directly under it. Payout address is folded into one line. The empty "My withdrawals" box and the "Tips sent" tab are gone (Tips is a filter).
+
+### Streamer: the control deck (`/control/:handle`, `components/deck.tsx`, `pages/companion/Companion.tsx`)
+
+One screen, the same on a phone and a second monitor. It replaces the companion app.
+
+- **Now strip** (`NowStrip`), always on top, says the one thing to do: "Post the result", "2 questions open, nothing to do until answers close" or "Nothing running, ask your next question".
+- **Three lanes** (`DeckBoard`), a question moves left to right:
+  - **Ask** (`AskBox`): type, pick how long, "Check and go live". The check step shows the question once more, because a live question cannot be edited. Saved questions fill the box in one tap.
+  - **Open now** (`OpenCard`): countdown, split, people in, Stop answers, +1 min. A question with no answers yet has "Typo? Close and ask again", which closes it and puts the text back in the Ask box.
+  - **Results**: `ResultCard` for each closed question (Yes / No, then confirm; "Can't be answered" with a reason), then posted results with the time they become final, then finished ones with the creator's fee.
+- Chat is beside the lanes on a wide screen and behind a Questions / Chat switch on a phone.
+- When answers close, the phone buzzes and the result card comes to the top.
+- **One place to run questions.** The channel page (owner view, "Your questions" tab) and Studio > My questions show the same lanes with the same components. The site banner and toasts link to the deck. Studio > Control deck keeps the link, QR, devices and saved questions.
+
+### Sign-up (`components/auth.tsx`)
+
+1. Email, password, 18+ and terms. No "Name" field.
+2. "Almost there. Check your email." with the address and what to do.
+3. "How should people see you?": display name and username, each explained.
+
+Settings > Notifications has two creator switches: "Email me when a result is needed" and "No result emails while I'm live".
+
+### Feedback items and where they are answered
+
+| # | Item | Answer |
+|---|---|---|
+| 1, 6 | "Name" at sign-up, username only later | Sign-up steps 1 and 3 |
+| 2 | "Check your email" wording | Sign-up step 2 |
+| 3, 4 | Sender "noreply", email branding | Not in the prototype (email template). Sender name should be "xp.live". XP-853 |
+| 5 | Typo in a live question | Check step before going live; "Close and ask again" while nobody has answered; "Can't be answered" after |
+| 7 | Dispute period with no answers | Question finishes at close. Still open: questions where everyone picks the same side |
+| 8 | Wallet takes a minute to create | Not in the prototype. Suggestion: create the wallet at first intent (opening Wallet or tapping Yes / No), not at sign-up |
+| 9 | "Send" should be "Deposit" | Already "Deposit" here. XP-855 |
+| 10 | Receipt says "In play" | Winning / Losing, expected amount, "Final at" time |
+| 11 | My prediction on the channel page | "You:" line on every question in the timeline |
+| 12 | Late prompt to settle | Result card appears the moment answers close. Needs one realtime event in the build |
+| 13 | No emotes | Default emote set |
+| 14 | Two time zones on one page | One time helper, local time |
+| 15, 20, 21 | Only one question visible; live ones under Past | All open questions in "Open now" |
+| 16 | Wallet empty space | Compact balance, transactions first |
+| 17 | Live question tab 30 s behind the dot | One list. In the build, the tab count, the chat pin and the list must update from the same event |
+| 18 | Needs a timeline | The Questions timeline and the deck lanes |
+| 19 | Streamer can't ask from the channel page | Ask box in the owner's rail |
+| 22 | Details before dispute | Details first, challenge last |
+| 23 | Short progress bar | `StageBar` |
+| 24 | Reminder emails after settling | Two switches in Settings. In the build, never send once the result is posted |
+
+### Demo
+
+- Viewer (`test.viewer@xplive.com`): open **Marble Rally**. It has two open questions, one waiting for a result, one in its challenge period (the viewer is winning) and finished ones.
+- Streamer (`test.streamer@xplive.com`): open `/#/control/nordic-slots-god`. One result is due, two questions are open, one result is in its challenge period.
+- To follow a prediction to the payout: as the viewer, answer on **Iron Ines** (closes about 40 s after load). The result is posted 25 s later and paid 75 s after that.
+
+| Placeholder | Where | Real system |
+|---|---|---|
+| Question stages and times | `stageOf`, `challengeEnds`, `resultDue` in `lib/ledger.ts` | Question lifecycle from the API, with close, result, challenge-end and paid times |
+| One event per stage change | `QuestionTimeline`, `PinnedQuestions`, `NowStrip` | Realtime channel. The tab count, chat pin, timeline and deck update from the same event |
+| Demo challenge period (75 s) | `DEMO_CHALLENGE_MS` | Per-question challenge period from the contract |
+| Empty question closes at once | `closeNow` in `lib/store.tsx` | Contract path for a question with no entries (XP-854) |
+| Ask, stop answers, post result, cancel | `components/deck.tsx` | Creator question API |
+| Default emotes | `EMOTES` in `components/StreamChat.tsx` | Global and channel emotes |
+| Sign-up steps | `components/auth.tsx` | Auth API, verification email, profile |
+| Result reminder switches | `pages/Settings.tsx` | Notification preferences |

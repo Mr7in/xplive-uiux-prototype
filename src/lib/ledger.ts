@@ -49,14 +49,56 @@ export const winners = (m: Market) => (m.status === "settled" && m.outcome ? sid
 /** Total paid back to winners: the pool less the 4% fee. */
 export const paidOut = (m: Market) => Math.round(pool(m) * 0.96 * 100) / 100;
 
-/** Dispute window: 2 hours from the result. */
-export const DISPUTE_WINDOW_MIN = 120;
+/**
+ * Challenge period: after the creator posts a result, anyone who answered has 30 minutes to challenge it.
+ * Winners are paid when it ends. This is the production flow (result > challenge period > paid).
+ * PLACEHOLDER: per-question challenge period from the contract (XP-818). Results posted during a demo
+ * session use a 75-second period so a tester can follow one prediction to the payout.
+ */
+export const CHALLENGE_MIN = 30;
+export const DEMO_CHALLENGE_MS = 75_000;
+export const challengeMs = (m: Market) => (m.settledAt ? DEMO_CHALLENGE_MS : CHALLENGE_MIN * 60_000);
+export const challengeEnds = (m: Market) => settledAt(m) + challengeMs(m);
+/** Kept for older imports. */
+export const DISPUTE_WINDOW_MIN = CHALLENGE_MIN;
+/** The creator has this long after answers close to post a result, then the question is voided and refunded. */
+export const RESULT_DUE_MS = 60 * 60_000;
+export const resultDue = (m: Market) => closedAt(m) + RESULT_DUE_MS;
+
+/** "27 min", "1 h 5 min", or "0:42" under two minutes. */
+export function span(ms: number) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 120) return `${Math.floor(s / 60)}:${two(s % 60)}`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/**
+ * Where a question is in its life. One list of stages for every screen (viewer timeline, receipt,
+ * My predictions, the creator's control deck), so a question never has two different statuses.
+ *   open      answers open
+ *   result    answers closed, waiting for the creator's result
+ *   challenge result posted, can be challenged until challengeEnds()
+ *   held      a challenge is being reviewed, payouts wait
+ *   paid      winners paid
+ *   void      cancelled, everyone refunded
+ */
+export type Stage = "open" | "result" | "challenge" | "held" | "paid" | "void";
+export function stageOf(m: Market, now = Date.now()): Stage {
+  if (m.status === "open") return "open";
+  if (m.status === "awaiting") return "result";
+  if (m.status === "voided") return "void";
+  if (m.dispute || m.aiCheck === "flagged") return "held";
+  const paid = paidAt(m);
+  return paid && paid <= now ? "paid" : "challenge";
+}
+
 export function disputeLine(m: Market, now = Date.now()) {
-  if (m.dispute) return { open: true, text: `Dispute under review · filed by ${m.dispute.by}. Payouts are held until an admin decides.` };
-  const closes = settledAt(m) + DISPUTE_WINDOW_MIN * 60_000;
-  const decided = m.disputeOutcome === "rejected" ? "1 dispute, rejected: the result stood" : m.disputeOutcome === "upheld" ? "1 dispute, upheld: the result was corrected" : "0 disputes";
+  if (m.dispute) return { open: true, text: `Challenge under review · filed by ${m.dispute.by}. Payouts wait until an admin decides.` };
+  const closes = challengeEnds(m);
+  const decided = m.disputeOutcome === "rejected" ? "1 challenge, rejected: the result stood" : m.disputeOutcome === "upheld" ? "1 challenge, upheld: the result was corrected" : "no challenges";
   if (now < closes) return { open: true, text: `Open until ${clock(closes)} · ${decided}` };
-  return { open: false, text: `Window closed · ${decided}` };
+  return { open: false, text: `Closed ${clock(closes)} · ${decided}` };
 }
 
 const median = (xs: number[]) => {

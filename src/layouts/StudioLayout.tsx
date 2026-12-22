@@ -22,7 +22,7 @@ function useGroups(needsResult: number, open: number): NavGroup[] {
       items: [
         { to: "/studio/stream", label: "Stream setup", icon: Radio },
         { to: "/studio/predictions", label: "My questions", icon: Trophy, badge: needsResult ? <span className="rounded bg-warn/15 px-1.5 font-mono text-[11px] text-warn">{needsResult}</span> : open ? <span className="h-2 w-2 rounded-full bg-lime" /> : undefined },
-        { to: "/studio/companion", label: "Companion app", icon: Smartphone },
+        { to: "/studio/companion", label: "Control deck", icon: Smartphone },
       ],
     },
     { label: "Content", items: [{ to: "/studio/content", label: "Past streams", icon: Clapperboard }, { to: "/studio/clips", label: "Clips", icon: Scissors }] },

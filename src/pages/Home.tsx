@@ -7,79 +7,16 @@ import { streamers, streamerByHandle } from "@/data/streamers";
 import { categories, categoryBySlug } from "@/data/categories";
 import { pool, yesPct, type Market } from "@/data/markets";
 import { paidOut, winners } from "@/lib/ledger";
-import { estimateBack } from "@/components/trust";
 import { LiveGrid } from "@/components/LiveGrid";
 import { LivePlayer } from "@/components/LivePlayer";
-import { PinnedQuestion, StreamChat } from "@/components/StreamChat";
-import { AiBadge } from "@/components/ai";
+import { PinnedQuestions, StreamChat } from "@/components/StreamChat";
+import { QuestionTimeline } from "@/components/QuestionTimeline";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMedia } from "@/lib/useMedia";
 import { CategoryCard, ChannelAvatar, LiveBadge, MarketCard, MarketStatus, SectionHeader, SplitBar, StreamCard, ViewerCount, Verified, categoryStats } from "@/components/xp";
 import { Button } from "@/components/ui/button";
 import { cn, compact, compactUSDC, fmt, fmtUSDC, timeLeft } from "@/lib/utils";
 
-/** Scripted lifecycle of the featured question: open > your position > paid. Steps 2 and 3 are an example. */
-function QuestionLifecycle({ m }: { m: Market }) {
-  const s = streamerByHandle(m.handle)!;
-  const [step, setStep] = React.useState(0);
-  const [hold, setHold] = React.useState(false);
-  React.useEffect(() => { setStep(0); }, [m.id]);
-  React.useEffect(() => {
-    if (hold) return;
-    const t = window.setTimeout(() => setStep((x) => (x + 1) % 3), step === 0 ? 5000 : 4200);
-    return () => window.clearTimeout(t);
-  }, [step, hold]);
-  const STAKE = 10;
-  const back = estimateBack(m, "YES", STAKE);
-  const steps = ["Question open", "Your position", "Paid"];
-  return (
-    <div className="flex h-full flex-col rounded-2xl border bg-card p-5" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-      <ol className="flex gap-1.5" aria-label="How a question plays out">
-        {steps.map((l, i) => (
-          <li key={l} className="flex-1">
-            <button type="button" onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined} className="w-full text-left">
-              <span className={cn("block h-1 rounded-full", i <= step ? "bg-foreground" : "bg-secondary")} />
-              <span className={cn("mt-1.5 block text-xs", step === i ? "font-semibold text-foreground" : "text-muted-foreground")}>{l}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-4 text-sm text-label">{s.name} asks</p>
-      <p className="mt-1 font-display text-xl font-bold leading-tight text-balance">{m.question}</p>
-
-      <div className="mt-4 min-h-[148px]" aria-live="polite">
-        {step === 0 && (
-          <div>
-            <SplitBar m={m} />
-            <div className="mt-2 flex justify-between font-mono text-xs tabular"><span className="text-yes">YES {yesPct(m)}%</span><span className="text-muted-foreground">{fmtUSDC(pool(m))}</span><span className="text-no">{100 - yesPct(m)}% NO</span></div>
-            <p className="mt-3 text-sm text-label">Closes in <span className="font-mono font-bold tabular text-foreground">{timeLeft(m.secondsLeft ?? 0)}</span> · {fmt(m.predictors)} predictors</p>
-          </div>
-        )}
-        {step === 1 && (
-          <div className="rounded-xl border border-neon/40 p-3 text-sm">
-            <p className="font-semibold">Your position <span className="font-normal text-muted-foreground">· example</span></p>
-            <dl className="mt-2 space-y-1 font-mono tabular">
-              <div className="flex justify-between"><dt className="font-sans text-label">Pick</dt><dd className="font-sans font-bold text-yes">YES</dd></div>
-              <div className="flex justify-between"><dt className="font-sans text-label">Stake</dt><dd>{fmtUSDC(STAKE)}</dd></div>
-              <div className="flex justify-between"><dt className="font-sans text-label">Back to you if YES</dt><dd>{fmtUSDC(back)}</dd></div>
-            </dl>
-            <p className="mt-2 text-xs text-muted-foreground">Estimate until the question closes, then locked.</p>
-          </div>
-        )}
-        {step === 2 && (
-          <div className="rounded-xl border border-neon/40 p-3 text-sm">
-            <p className="font-display text-lg font-bold">Result: <span className="text-yes">YES</span> · <span className="text-neon">{fmtUSDC(back)}</span> back to you</p>
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-label">Settled by {s.name} <AiBadge size="sm" /></p>
-            <p className="mt-2 text-xs text-muted-foreground">Example. Winnings land in your wallet within minutes; anyone can dispute for 2 hours.</p>
-          </div>
-        )}
-      </div>
-      <Button asChild variant="outline" className="mt-auto"><Link to={`/${m.handle}`}>Predict on this question</Link></Button>
-    </div>
-  );
-}
-
-/** Streaming first: the featured live stream leads, chat sits beside it, the question is one tab away. */
 function Hero() {
   const { markets } = useStore();
   const featured = React.useMemo(
@@ -135,13 +72,13 @@ function Hero() {
           <Tabs value={tab} onValueChange={setTab} className="absolute inset-0 flex flex-col">
             <TabsList className="mb-3 shrink-0 border-b-0">
               <TabsTrigger value="chat">Chat</TabsTrigger>
-              <TabsTrigger value="question">Question{open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
+              <TabsTrigger value="question">Questions{open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
             </TabsList>
             <TabsContent value="chat" className="min-h-0 flex-1 pt-0" forceMount hidden={tab !== "chat"}>
               <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="h-full"
-                pinned={open ? <PinnedQuestion m={m} onOpen={() => setTab("question")} /> : undefined} />
+                pinned={open ? <PinnedQuestions list={markets.filter((x) => x.handle === s.handle && x.status === "open")} onOpen={() => setTab("question")} /> : undefined} />
             </TabsContent>
-            <TabsContent value="question" className="min-h-0 flex-1 pt-0"><QuestionLifecycle m={m} /></TabsContent>
+            <TabsContent value="question" className="min-h-0 flex-1 overflow-y-auto pt-0"><QuestionTimeline key={s.handle} s={s} /></TabsContent>
           </Tabs>
         </div>
       </div>

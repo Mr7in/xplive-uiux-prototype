@@ -8,7 +8,7 @@ import { streamerByHandle } from "@/data/streamers";
 import { categoryBySlug, categories } from "@/data/categories";
 import { studioActivity, studioRedemptions } from "@/data/studio";
 import { chatLines, chatUsers } from "@/data/viewer";
-import { AskQuestion, RunningQuestion } from "./Predictions";
+import { AskBox, NowStrip, OpenCard } from "@/components/deck";
 import { ResultTask } from "@/components/creatorTasks";
 import { CompanionPromo } from "./Companion";
 import { LivePlayer } from "@/components/LivePlayer";
@@ -62,7 +62,8 @@ export default function StudioDashboard() {
   const { user, markets } = useStore();
   const s = streamerByHandle(user!.channel!)!;
   const mine = markets.filter((m) => m.handle === s.handle);
-  const open = mine.find((m) => m.status === "open");
+  const openNow = mine.filter((m) => m.status === "open");
+  const open = openNow[0];
   const awaiting = mine.filter((m) => m.status === "awaiting");
   const [edit, setEdit] = React.useState(false);
   const [title, setTitle] = React.useState(s.title);
@@ -93,7 +94,7 @@ export default function StudioDashboard() {
               <Badge variant="muted">{categoryBySlug(s.category)?.name}</Badge>
             </div>
           </div>
-          <AskQuestion compact />
+          <AskBox handle={s.handle} />
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader className="flex-row items-center justify-between"><CardTitle>Activity</CardTitle><Link to="/studio/activity" className="text-xs text-label hover:text-foreground">See all</Link></CardHeader>
@@ -111,9 +112,10 @@ export default function StudioDashboard() {
           </div>
         </div>
         <div className="space-y-5">
+          <NowStrip handle={s.handle} />
           <CompanionPromo />
           {awaiting.map((m) => <ResultTask key={m.id} m={m} compact />)}
-          {open && <RunningQuestion m={open} />}
+          {openNow.map((m) => <OpenCard key={m.id} m={m} />)}
           <ModChat />
           <div className="grid grid-cols-2 gap-3">
             <Stat label="Next payout" value={fmtUSDC(312.4)} sub="Mon 2 Nov" />

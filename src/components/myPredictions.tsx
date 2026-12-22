@@ -11,9 +11,8 @@ import { ChevronRight, Loader2, Trophy } from "lucide-react";
 import { useStore, backToYou, type Position } from "@/lib/store";
 import { type Market } from "@/data/markets";
 import { streamerByHandle } from "@/data/streamers";
-import { positionOutcome } from "@/components/trust";
-import { aiChecking } from "@/components/ai";
-import { at, clock, closedAt, paidAt, settledAt, when, DISPUTE_WINDOW_MIN } from "@/lib/ledger";
+import { positionOutcome, StageBar } from "@/components/trust";
+import { at, challengeEnds, clock, closedAt, paidAt, resultDue, settledAt, span, when } from "@/lib/ledger";
 import { ChannelAvatar, EmptyState, SideChip } from "@/components/xp";
 import { Tabs, PillTabsList, PillTabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -29,8 +28,7 @@ export type Row = { p: Position; m: Market; o: ReturnType<typeof positionOutcome
 export function groupOf({ p, m, o }: Row): Group {
   if (o.key === "failed") return "done";
   if (o.key === "open" || p.tx === "submitting" || p.tx === "recorded") return m.status === "open" ? "active" : "waiting";
-  if (o.key === "awaiting" || o.key === "held") return "waiting";
-  if (o.key === "won" && !isPaid(m)) return "waiting";
+  if (o.key === "awaiting" || o.key === "held" || o.key === "challenge") return "waiting";
   return "done";
 }
 
@@ -42,12 +40,13 @@ export function statusText({ p, m, o }: Row): { label: string; sub: string; tone
   if (p.tx === "submitting" || p.tx === "recorded") return { label: p.tx === "submitting" ? "Submitting" : "Recorded", sub: "Confirming on Polygon" };
   switch (o.key) {
     case "failed": return { label: "Not placed", sub: "Nothing left your wallet", tone: "muted" };
-    case "open": return { label: "Voting open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
-    case "awaiting":
-      if (aiChecking(m)) return { label: `Result ${m.outcome} · AI checking`, sub: m.outcome === p.side ? "You called it. Paid once the check passes" : "Checked before anyone is paid" };
-      return { label: `Waiting for ${creator}`, sub: `Voting closed ${inline(closedAt(m))}` };
-    case "held": return { label: "On hold", sub: m.dispute ? "A dispute is being reviewed" : "A person is reviewing the result", tone: "warn" };
-    case "won": return isPaid(m) ? { label: "Won", sub: `Paid to your wallet ${inline(paidAt(m)!)}`, tone: "neon" } : { label: "Won · paying now", sub: "Arriving in your wallet in a few minutes", tone: "neon" };
+    case "open": return { label: "Answers open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
+    case "awaiting": return { label: `Waiting for ${creator}'s result`, sub: `Answers closed ${inline(closedAt(m))} · result due by ${clock(resultDue(m))}` };
+    case "challenge": return m.outcome === p.side
+      ? { label: "Winning", sub: `Final in ${span(challengeEnds(m) - Date.now())}, if the result stands`, tone: "neon" }
+      : { label: "Losing", sub: `Result ${m.outcome} · final in ${span(challengeEnds(m) - Date.now())}`, tone: "muted" };
+    case "held": return { label: "Under review", sub: "A challenge is being reviewed", tone: "warn" };
+    case "won": return { label: "Won", sub: `Paid to your wallet ${inline(paidAt(m)!)}`, tone: "neon" };
     case "lost": return { label: "Lost", sub: `Result was ${m.outcome}`, tone: "muted" };
     case "refunded": return { label: "Refunded", sub: "Question voided · stake back in your wallet" };
     default: return { label: o.label, sub: o.line };
@@ -58,7 +57,8 @@ export function statusText({ p, m, o }: Row): { label: string; sub: string; tone
 function MoneyCell({ p, m, o }: Row) {
   if (o.key === "failed") return <Money v="–" k="" />;
   if (o.key === "open") return <Money v={fmtUSD2(o.back)} k="est. back" />;
-  if (o.key === "awaiting" && !(aiChecking(m) && m.outcome !== p.side)) return <Money v={fmtUSD2(o.back)} k={aiChecking(m) ? "on the way" : "back if right"} />;
+  if (o.key === "awaiting") return <Money v={fmtUSD2(o.back)} k="back if right" />;
+  if (o.key === "challenge") return m.outcome === p.side ? <Money v={fmtUSD2(o.back)} k="if the result stands" neon /> : <Money v={`−${fmtUSD2(p.amount)}`} k="unless it changes" muted />;
   if (o.key === "held") return <Money v={fmtUSD2(p.amount)} k="stake held" />;
   if (o.key === "won") return <Money v={`+${fmtUSD2(o.back - p.amount)}`} k={`${fmtUSD2(o.back)} back`} neon />;
   if (o.key === "refunded") return <Money v={fmtUSD2(p.amount)} k="returned" />;
@@ -81,11 +81,12 @@ export function whereIsMyMoney({ p, m, o }: Row): string {
   if (p.tx === "submitting" || p.tx === "recorded") return `Your ${stake} is on its way into the question's pool. This takes a few seconds.`;
   switch (o.key) {
     case "open": return `Your ${stake} is in the question's pool until the result. It can't be taken back once placed.`;
-    case "awaiting":
-      if (aiChecking(m)) return m.outcome === p.side ? `You called it. ${fmtUSDC(o.back)} is paid to your wallet as soon as the AI check passes.` : `The result is ${m.outcome}. Your ${stake} goes to the ${m.outcome} side once the AI check passes.`;
-      return `Your ${stake} is locked in the pool. ${creator} posts the result next. If there's no result within an hour of closing, everyone is refunded.`;
-    case "held": return m.dispute ? `Your ${stake} stays in the pool while an admin reviews a dispute. Nobody is paid until they decide.` : `Your ${stake} stays in the pool while a person reviews the result ${m.aiFlag?.reviewEta ?? "soon"}. Nobody is paid until then.`;
-    case "won": return isPaid(m) ? `${fmtUSDC(o.back)} was paid to your xp.live wallet ${inline(paidAt(m)!)}. You can use it or withdraw it.` : `${fmtUSDC(o.back)} is being paid to your xp.live wallet now.`;
+    case "awaiting": return `Your ${stake} is locked in the pool. ${creator} posts the result next. If there is no result by ${clock(resultDue(m))}, everyone is refunded.`;
+    case "challenge": return m.outcome === p.side
+      ? `${creator} posted ${m.outcome}, your pick. ${fmtUSDC(o.back)} is paid to your wallet at ${clock(challengeEnds(m))}, in ${span(challengeEnds(m) - Date.now())}, unless someone challenges the result.`
+      : `${creator} posted ${m.outcome}. Your ${stake} goes to the ${m.outcome} side at ${clock(challengeEnds(m))} unless the result is challenged and changed.`;
+    case "held": return `Your ${stake} stays in the pool while an admin reviews a challenge. Nobody is paid until they decide.`;
+    case "won": return `${fmtUSDC(o.back)} was paid to your xp.live wallet ${inline(paidAt(m)!)}. You can use it or withdraw it.`;
     case "lost": return `The result was ${m.outcome}, so your ${stake} went to the people who picked ${m.outcome}.`;
     case "refunded": return `The question was voided. Your ${stake} went back to your xp.live wallet.`;
     default: return o.line;
@@ -104,8 +105,8 @@ export function useMyRows(): Row[] {
 const lastEvent = ({ p, m }: Row) => Math.max(at(p.placedMinsAgo, p.placedAt), m.status === "settled" ? paidAt(m) ?? settledAt(m) : 0, m.status === "voided" ? closedAt(m) : 0);
 
 const GROUPS: { v: Group; label: string; empty: string }[] = [
-  { v: "active", label: "Active", empty: "No predictions with voting open. Find a live question and make your pick." },
-  { v: "waiting", label: "Waiting", empty: "Nothing waiting. Predictions show here between voting closing and your money moving." },
+  { v: "active", label: "Open", empty: "No predictions on open questions. Find a live question and make your pick." },
+  { v: "waiting", label: "Waiting", empty: "Nothing waiting. Predictions show here between answers closing and your money moving." },
   { v: "done", label: "Done", empty: "No finished predictions yet." },
 ];
 const DONE_FILTERS = [["all", "All"], ["won", "Won"], ["lost", "Lost"], ["refunded", "Refunded"]] as const;
@@ -134,8 +135,8 @@ export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | nul
       {/* Where your money is: one strip, four places. PLACEHOLDER: wallet balance + position aggregates from the API. */}
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4">
         <Cell k="In your wallet" v={fmtUSD2(balance)} sub={<Link to="/wallet" className="underline underline-offset-2 hover:text-foreground">Add funds or withdraw</Link>} />
-        <Cell k="In open questions" v={fmtUSD2(inPlay)} sub={`${active.length} active · voting still open`} />
-        <Cell k="Locked, waiting on a result" v={fmtUSD2(locked)} sub={`${waiting.length} waiting`} />
+        <Cell k="In open questions" v={fmtUSD2(inPlay)} sub={`${active.length} open · answers still open`} />
+        <Cell k="Locked until the result is final" v={fmtUSD2(locked)} sub={`${waiting.length} waiting`} />
         <Cell k="Net from finished" v={`${net >= 0 ? "+" : "−"}${fmtUSD2(Math.abs(net))}`} neon={net > 0} sub={`${won.length} won · ${settled.length - won.length} lost`} />
       </dl>
 
@@ -154,7 +155,7 @@ export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | nul
         )}
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        {current === "active" ? "Voting is still open. Your estimated return moves until the question closes." : current === "waiting" ? "Voting has closed and your return is locked. Your money moves once the result is posted and checked." : "Your money has moved: paid, refunded or lost."}
+        {current === "active" ? "Answers are still open. Your estimated return moves until the question closes." : current === "waiting" ? "Answers have closed and your return is locked. Your money moves 30 minutes after the result is posted, when the challenge period ends." : "Your money has moved: paid, refunded or lost."}
       </p>
 
       <div className="mt-4">
@@ -185,10 +186,9 @@ function PredictionRow({ r }: { r: Row }) {
   const s = streamerByHandle(m.handle);
   const st = statusText(r);
   const pending = p.tx === "submitting" || p.tx === "recorded";
-  const canDispute = m.status === "settled" && !m.dispute && p.tx === "confirmed" && Date.now() < settledAt(m) + DISPUTE_WINDOW_MIN * 60_000;
   return (
     <li>
-      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_200px_120px_20px]">
+      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_260px_130px_20px]">
         <span className="flex min-w-0 items-center gap-3">
           {s && <ChannelAvatar s={s} size={36} ring={false} className="shrink-0" />}
           <span className="min-w-0">
@@ -203,7 +203,8 @@ function PredictionRow({ r }: { r: Row }) {
           <span className={cn("flex items-center gap-1.5 font-semibold", st.tone === "neon" && "text-neon", st.tone === "warn" && "text-warn", st.tone === "muted" && "text-muted-foreground")}>
             {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.label}
           </span>
-          <span className="block text-xs text-muted-foreground">{st.sub}{canDispute && r.o.key === "lost" ? ` · dispute until ${clock(settledAt(m) + DISPUTE_WINDOW_MIN * 60_000)}` : ""}</span>
+          <span className="block text-xs text-muted-foreground">{st.sub}</span>
+          {p.tx !== "failed" && <StageBar m={m} className="mt-1.5 max-w-[180px]" />}
         </span>
         <span className="row-span-2 md:row-span-1"><MoneyCell {...r} /></span>
         <ChevronRight className="hidden h-4 w-4 text-muted-foreground md:block" aria-hidden />

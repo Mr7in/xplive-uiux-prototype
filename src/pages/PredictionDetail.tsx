@@ -11,9 +11,8 @@ import { usePageMeta } from "@/lib/meta";
 import { useStore, backToYou } from "@/lib/store";
 import { streamerByHandle } from "@/data/streamers";
 import { positionOutcome, PositionSteps, ResolutionBlock, SideText } from "@/components/trust";
-import { aiChecking, aiFlagged } from "@/components/ai";
 import { isPaid, statusText, whereIsMyMoney, groupOf } from "@/components/myPredictions";
-import { at, clock, closedAt, paidAt, settledAt, when, DISPUTE_WINDOW_MIN } from "@/lib/ledger";
+import { at, challengeEnds, clock, closedAt, paidAt, resultDue, settledAt, span, stageOf, when } from "@/lib/ledger";
 import { ChannelAvatar, EmptyState } from "@/components/xp";
 import { TxLink } from "@/components/WalletDialogs";
 import { useAuthDialog } from "@/components/auth";
@@ -49,12 +48,13 @@ export default function PredictionDetail() {
   const st = statusText(row);
   const group = groupOf(row);
   const placed = at(p.placedMinsAgo, p.placedAt);
-  // What this pick pays if it wins (positionOutcome reports 0 while a dispute holds payouts).
-  const ifRight = o.key === "held" ? backToYou(m, p) : o.back;
+  // What this pick pays if it wins.
+  const ifRight = backToYou(m, p);
+  const stage = stageOf(m);
   const pending = p.tx === "submitting" || p.tx === "recorded";
   const moneyTx = transfers.find((t) => t.id === "w-" + p.id || t.id === "r-" + p.id);
-  const disputeUntil = m.status === "settled" ? settledAt(m) + DISPUTE_WINDOW_MIN * 60_000 : 0;
-  const canDispute = m.status === "settled" && !m.dispute && p.tx === "confirmed" && Date.now() < disputeUntil;
+  const disputeUntil = m.status === "settled" ? challengeEnds(m) : 0;
+  const canDispute = stage === "challenge" && p.tx === "confirmed";
   const testnet = NETWORK.testnet ? " (testnet)" : "";
 
   /* ── Timeline: placed → voting closes → result → AI check → money moves ── */
@@ -63,30 +63,30 @@ export default function PredictionDetail() {
     ? { title: "Not placed", body: "The transaction didn't go through. Nothing left your wallet.", time: when(placed), state: "stop" }
     : { title: `You picked ${p.side} with ${fmtUSDC(p.amount)}`, body: pending ? <PositionSteps tx={p.tx} /> : `Confirmed on Polygon${testnet}`, time: when(placed), state: pending ? "now" : "done", tx: <TxLink hash={p.txHash} pending={pending} label={`Stake transaction${testnet}`} /> });
   if (p.tx !== "failed") {
-    if (m.status === "open") steps.push({ title: "Voting closes", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
-    else steps.push({ title: "Voting closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
+    if (m.status === "open") steps.push({ title: "Answers close", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
+    else steps.push({ title: "Answers closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
 
-    if (m.status === "open") steps.push({ title: `${creator} posts the result`, body: "AI double-checks every result before anyone is paid.", state: "next" });
-    else if (m.status === "awaiting") steps.push({ title: `Waiting for ${creator} to post the result`, body: `No result by ${clock(closedAt(m) + 3_600_000)}: everyone is refunded.`, state: "now" });
-    else if (m.status === "voided") steps.push({ title: "Question voided", body: m.voidReason, time: when(closedAt(m)), state: "done" });
-    else steps.push({ title: `Result: ${m.outcome}`, body: `Posted by ${m.settledByMod ? `${m.settledByMod} (mod)` : creator}. ${m.outcome === p.side ? "You called it." : `You picked ${p.side}.`}`, time: when(settledAt(m)), state: "done" });
+    if (m.status === "open") steps.push({ title: `${creator} posts the result`, state: "next" });
+    else if (m.status === "awaiting") steps.push({ title: `Waiting for ${creator} to post the result`, body: `No result by ${clock(resultDue(m))}: everyone is refunded.`, state: "now" });
+    else if (m.status === "voided") steps.push({ title: "Question cancelled", body: m.voidReason, time: when(closedAt(m)), state: "done" });
+    else steps.push({ title: `Result posted: ${m.outcome}`, body: `By ${m.settledByMod ? `${m.settledByMod} (mod)` : creator}. ${m.outcome === p.side ? "That is your pick." : `You picked ${p.side}.`}`, time: when(settledAt(m)), state: "done" });
 
+    // Challenge period: 30 minutes after the result, then the result is final.
     if (m.status === "settled") {
-      if (aiChecking(m)) steps.push({ title: "AI is checking the result", body: "Matches the result against the rule and the stream. Usually under a minute.", state: "now" });
-      else if (aiFlagged(m)) steps.push({ title: "On hold: a person is reviewing", body: `The AI couldn't match the result to the rule. Review ${m.aiFlag?.reviewEta ?? "soon"}.`, state: "hold" });
-      else steps.push({ title: "AI check passed", state: "done" });
-      if (m.dispute) steps.push({ title: "Dispute under review", body: `Filed by ${m.dispute.by}. An admin reviews the recording. Payouts are held until they decide.`, state: "hold" });
-    } else if (m.status !== "voided") steps.push({ title: "AI checks the result", state: "next" });
+      if (stage === "challenge") steps.push({ title: "Challenge period", body: <>Ends at <span className="tabular text-foreground">{clock(disputeUntil)}</span>, in {span(disputeUntil - Date.now())}. Anyone who answered can challenge the result until then.</>, time: `until ${clock(disputeUntil)}`, state: "now" });
+      else if (stage === "held") steps.push({ title: "Challenge under review", body: m.dispute ? `Filed by ${m.dispute.by}. An admin reviews the recording. Payouts wait until they decide.` : "An admin reviews the recording. Payouts wait until they decide.", state: "hold" });
+      else steps.push({ title: m.disputeOutcome ? `Challenge ${m.disputeOutcome}, result final` : "Challenge period ended, result final", time: when(disputeUntil), state: "done" });
+    } else if (m.status !== "voided") steps.push({ title: "30-minute challenge period", state: "next" });
 
     // Final step: the money moves.
     if (m.status === "voided") steps.push({ title: `${fmtUSDC(p.amount)} refunded to your wallet`, time: moneyTx ? when(at(moneyTx.minsAgo, moneyTx.at)) : undefined, state: "done", tx: moneyTx && <TxLink hash={moneyTx.txHash} label={`Refund transaction${testnet}`} /> });
-    else if (o.key === "won" && isPaid(m)) steps.push({ title: `${fmtUSDC(o.back)} paid to your wallet`, body: <span className="text-neon">+{fmtUSD2(o.back - p.amount)} profit</span>, time: when(paidAt(m)!), state: "done", tx: moneyTx && <TxLink hash={moneyTx.txHash} label={`Payout transaction${testnet}`} /> });
-    else if (o.key === "won") steps.push({ title: `Paying ${fmtUSDC(o.back)} to your wallet`, state: "now" });
+    else if (o.key === "won") steps.push({ title: `${fmtUSDC(o.back)} paid to your wallet`, body: <span className="text-neon">+{fmtUSD2(o.back - p.amount)} profit</span>, time: when(paidAt(m)!), state: "done", tx: moneyTx && <TxLink hash={moneyTx.txHash} label={`Payout transaction${testnet}`} /> });
     else if (o.key === "lost") steps.push({ title: "No payout", body: `Your stake went to the people who picked ${m.outcome}.`, state: "stop" });
-    else steps.push({ title: "Money moves", body: `${p.side} wins: ${fmtUSDC(ifRight)} to your wallet. ${p.side === "YES" ? "NO" : "YES"} wins: your stake goes to the winners. Voided: full refund.`, state: "next" });
+    else if (o.key === "challenge") steps.push(m.outcome === p.side ? { title: `${fmtUSDC(ifRight)} paid to your wallet`, body: `At ${clock(disputeUntil)}, if the result stands.`, state: "next" } : { title: "No payout", body: `Unless the result is challenged and changed to ${p.side}.`, state: "next" });
+    else steps.push({ title: "Money moves", body: `${p.side} wins: ${fmtUSDC(ifRight)} to your wallet. ${p.side === "YES" ? "NO" : "YES"} wins: your stake goes to the winners. Cancelled: full refund.`, state: "next" });
   }
 
-  const headline = o.key === "won" ? (isPaid(m) ? `You won ${fmtUSDC(o.back)}` : `You won ${fmtUSDC(o.back)} · paying now`) : o.key === "lost" ? "You lost this one" : o.key === "refunded" ? `Refunded ${fmtUSDC(p.amount)}` : st.label;
+  const headline = o.key === "won" ? `You won ${fmtUSDC(o.back)}` : o.key === "challenge" ? (m.outcome === p.side ? "Winning, if the result stands" : "Losing, unless the result changes") : o.key === "lost" ? "You lost this one" : o.key === "refunded" ? `Refunded ${fmtUSDC(p.amount)}` : st.label;
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-8 md:px-8">
@@ -101,25 +101,22 @@ export default function PredictionDetail() {
       </div>
 
       {/* Status + where the money is: the one thing the viewer came here for. */}
-      <Card className={cn("mt-6", o.key === "won" && "border-neon/30", o.key === "held" && "border-warn/40")}>
+      <Card className={cn("mt-6", (o.key === "won" || (o.key === "challenge" && m.outcome === p.side)) && "border-neon/30", o.key === "held" && "border-warn/40")}>
         <CardContent className="grid gap-5 pt-6 md:grid-cols-[minmax(0,1fr)_auto]">
           <div>
             <p className={cn("font-display text-xl font-bold", o.key === "won" && "text-neon", o.key === "held" && "text-warn")}>{headline}</p>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-label">{whereIsMyMoney(row)}</p>
-            {canDispute && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Think the result is wrong? <button type="button" onClick={() => setDisputing(true)} className="text-label underline underline-offset-2 hover:text-foreground">Dispute it</button> until {clock(disputeUntil)}.
-              </p>
-            )}
+            {o.key === "challenge" && <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-secondary px-3 py-1.5 text-sm">Final at <span className="font-mono font-bold tabular">{clock(disputeUntil)}</span><span className="text-muted-foreground">· {span(disputeUntil - Date.now())} left</span></p>}
           </div>
           <dl className="grid min-w-[220px] grid-cols-1 gap-y-3 text-sm">
             <Fig k="Your pick"><SideText side={p.side} /></Fig>
             <Fig k="Stake" mono>{fmtUSDC(p.amount)}</Fig>
             {o.key === "open" || o.key === "awaiting" ? <Fig k={o.key === "open" ? "Estimated back" : "Back if right"} mono>{fmtUSDC(o.back)}</Fig>
+              : o.key === "challenge" ? <Fig k={o.back ? "Back if the result stands" : "Back to you"} mono>{o.back ? <span className="text-neon">{fmtUSDC(o.back)}</span> : "0.00 USDC"}</Fig>
               : o.key === "won" ? <Fig k="Back to you" mono><span className="text-neon">{fmtUSDC(o.back)}</span></Fig>
               : o.key === "refunded" ? <Fig k="Refunded" mono>{fmtUSDC(p.amount)}</Fig>
               : o.key === "lost" ? <Fig k="Back to you" mono>0.00 USDC</Fig>
-              : o.key === "held" ? <Fig k="Back if right" mono>{fmtUSDC(ifRight)}</Fig> : null}
+              : o.key === "held" ? <Fig k="Back if the result stands" mono>{fmtUSDC(ifRight)}</Fig> : null}
             {(o.key === "won" || o.key === "lost") && <Fig k="Profit" mono><span className={o.key === "won" ? "text-neon" : "text-muted-foreground"}>{o.key === "won" ? `+${fmtUSD2(o.back - p.amount)}` : `−${fmtUSD2(p.amount)}`}</span></Fig>}
           </dl>
         </CardContent>
@@ -139,6 +136,14 @@ export default function PredictionDetail() {
         </section>
       )}
 
+      {canDispute && (
+        <section className="mt-8 rounded-xl border p-4 text-sm">
+          <h2 className="font-display text-base font-bold">Think the result is wrong?</h2>
+          <p className="mt-1 text-muted-foreground">You can challenge it until <span className="tabular text-foreground">{clock(disputeUntil)}</span>. An admin reviews the stream recording and payouts wait until they decide.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => setDisputing(true)}>Challenge this result</Button>
+        </section>
+      )}
+
       <div className="mt-8 flex flex-wrap gap-2 border-t pt-6">
         <Button asChild variant="outline"><Link to={`/${m.handle}`}>Go to {creator}'s channel</Link></Button>
         <Button asChild variant="ghost"><Link to="/wallet">Wallet</Link></Button>
@@ -147,10 +152,10 @@ export default function PredictionDetail() {
 
       <Dialog open={disputing} onOpenChange={setDisputing}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Dispute this result</DialogTitle><DialogDescription>{m.question} · settled {m.outcome}. An admin reviews the stream recording. If you're right, everyone is paid on the corrected result.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Challenge this result</DialogTitle><DialogDescription>{m.question} · result {m.outcome}. An admin reviews the stream recording. If you're right, everyone is paid on the corrected result.</DialogDescription></DialogHeader>
           <Textarea placeholder="What happened on stream? Include a timestamp if you can." aria-label="Your reason" />
-          <p className="text-xs text-muted-foreground">Disputes hold a 5.00 USDC bond, returned if the result is changed.</p>
-          <DialogFooter><Button variant="secondary" onClick={() => setDisputing(false)}>Cancel</Button><Button onClick={() => { setDisputing(false); toast.success("Dispute filed", { description: "We'll reply within 24 hours." }); }}>File dispute</Button></DialogFooter>
+          <p className="text-xs text-muted-foreground">A challenge holds a 5.00 USDC bond, returned if the result is changed.</p>
+          <DialogFooter><Button variant="secondary" onClick={() => setDisputing(false)}>Cancel</Button><Button onClick={() => { setDisputing(false); toast.success("Challenge filed", { description: "We'll reply within 24 hours." }); }}>File challenge</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
