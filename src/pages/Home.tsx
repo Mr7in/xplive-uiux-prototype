@@ -10,7 +10,6 @@ import { paidOut, winners } from "@/lib/ledger";
 import { LiveGrid } from "@/components/LiveGrid";
 import { LivePlayer } from "@/components/LivePlayer";
 import { StreamChat } from "@/components/StreamChat";
-import { LiveQuestions } from "@/components/predict";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMedia } from "@/lib/useMedia";
 import { CategoryCard, ChannelAvatar, LiveBadge, MarketCard, MarketStatus, SectionHeader, SplitBar, StreamCard, ViewerCount, Verified, categoryStats } from "@/components/xp";
@@ -68,7 +67,7 @@ function Hero() {
         </div>
 
         <div className="relative hidden xl:block">
-          <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="absolute inset-0" pinned={<LiveQuestions handle={s.handle} />} />
+          <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="absolute inset-0" />
         </div>
       </div>
     </section>

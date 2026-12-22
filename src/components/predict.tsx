@@ -1,27 +1,20 @@
 /**
- * The viewer's side of predictions (iteration 9, rebuilt from scratch).
- *
- * One card per question, pinned on top of chat. It works like a market card on Polymarket:
+ * The viewer's question card (iteration 10). It is rendered as a message in the chat timeline, see
+ * `StreamChat.tsx`; there is no separate questions panel.
  *
  *   the question · time left
  *   [ Yes ×1.55 ]  [ No ×2.53 ]        tap a side
  *   1 · 5 · 10 · 25 · 50               tap a stake
  *   [ Predict Yes · win 15.48 ]        confirm
  *
- * After that the same card only says what your prediction is doing: "Yes 10.00 → 15.48", then
- * "Waiting for result", then "You won 15.48" or "You lost 10.00". There are no tabs, groups or
- * progress bars. A closed question stays on screen only for people who predicted on it, and only
- * until shortly after it is paid; everything older lives under Predictions in the top bar.
- *
- * PLACEHOLDER: GET /channels/:handle/questions + one realtime event per stage change, and
- * POST /predictions. Stake chips only: a custom amount and adding to a prediction are left out here.
+ * PLACEHOLDER: POST /predictions. Stake chips only: a custom amount and adding to a prediction are left out here.
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { useStore, type Position } from "@/lib/store";
 import { multiplier, type Market, type Side } from "@/data/markets";
-import { challengeEnds, clock, closedAt, paidAt, stageOf } from "@/lib/ledger";
+import { challengeEnds, clock } from "@/lib/ledger";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
 import { estimateBack, positionOutcome } from "@/components/trust";
@@ -29,15 +22,8 @@ import { Button } from "@/components/ui/button";
 import { cn, fmtUSD2, timeLeft } from "@/lib/utils";
 
 const AMOUNTS = [1, 5, 10, 25, 50];
-/** How long a paid or cancelled question stays on the channel for the people who predicted on it. */
-const LINGER_MS = 10 * 60_000;
 const yn = (s: Side) => (s === "YES" ? "Yes" : "No");
 const tone = (s: Side) => (s === "YES" ? "text-yes" : "text-no");
-
-function useTick() {
-  const [, force] = React.useReducer((x: number) => x + 1, 0);
-  React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
-}
 
 /** What one prediction is doing, as a single short line. */
 export function MyLine({ m, p, className }: { m: Market; p: Position; className?: string }) {
@@ -126,29 +112,4 @@ export function QuestionCard({ m, className }: { m: Market; className?: string }
       )}
     </div>
   );
-}
-
-/** The questions a viewer should see on a channel right now: open ones, plus their own until paid. */
-export function useLiveQuestions(handle: string) {
-  const { markets, positions, user } = useStore();
-  const now = Date.now();
-  const mineIds = new Set(user ? positions.filter((p) => p.tx !== "failed").map((p) => p.marketId) : []);
-  const list = markets.filter((m) => {
-    if (m.handle !== handle) return false;
-    if (m.status === "open") return true;
-    if (!mineIds.has(m.id)) return false;
-    const st = stageOf(m);
-    if (st === "result" || st === "challenge" || st === "held") return true;
-    return now - (paidAt(m) ?? closedAt(m)) < LINGER_MS;
-  });
-  const rank = (m: Market) => (m.status === "open" ? 0 : 1);
-  return list.sort((a, b) => rank(a) - rank(b) || (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0) || closedAt(b) - closedAt(a));
-}
-
-/** Question cards for the top of chat. Renders nothing when there is nothing to show. */
-export function LiveQuestions({ handle }: { handle: string }) {
-  useTick();
-  const list = useLiveQuestions(handle);
-  if (!list.length) return null;
-  return <div className="divide-y">{list.map((m) => <QuestionCard key={m.id} m={m} className="px-4 py-3.5" />)}</div>;
 }

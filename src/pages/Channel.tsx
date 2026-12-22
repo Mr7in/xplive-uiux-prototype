@@ -10,8 +10,7 @@ import { LivePlayer, type PlayerHandle } from "@/components/LivePlayer";
 import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
 import { StreamChat } from "@/components/StreamChat";
-import { LiveQuestions } from "@/components/predict";
-import { DeckBoard } from "@/components/deck";
+import { AskBar } from "@/components/deck";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -121,15 +120,14 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
 }
 
 /**
- * Right rail: chat, with the channel's questions pinned on top of it. No tabs. Viewers get the
- * question cards; the channel owner gets the same ask bar and list as the control deck.
+ * Right rail: chat. Questions, predictions and results are messages in it. The channel owner
+ * also gets the ask bar on top.
  */
 function Rail({ s }: { s: Streamer }) {
   const { user } = useStore();
-  const owner = user?.channel === s.handle;
   return (
     <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(620px,78vh)] md:h-[640px] xl:h-[calc(100vh-7rem)] xl:max-h-[860px]"
-      pinned={owner ? <div className="p-2.5"><DeckBoard handle={s.handle} stack /></div> : <LiveQuestions handle={s.handle} />} />
+      pinned={user?.channel === s.handle ? <AskBar handle={s.handle} stack className="border-0 p-0" /> : undefined} />
   );
 }
 

@@ -426,3 +426,36 @@ timeline rail, a "Questions" tab or a ticket are history; this section is the sp
 - New: `components/predict.tsx`. Rewritten: `components/deck.tsx`, `pages/Markets.tsx`, `components/myPredictions.tsx` (list part), `MarketCard` in `components/xp.tsx`.
 - Deleted: `components/QuestionTimeline.tsx`, `components/PredictPanel.tsx`, the pinned-question strip in `StreamChat.tsx`.
 - Unchanged: store, ledger, stages (`stageOf`), settlement rules, sign-up, wallet, Studio.
+
+
+## Iteration 10: predictions live in the chat timeline (22 Dec 2026)
+
+Still simpler than iteration 9: there is **no questions panel at all**. Everything about a question is a
+message in the stream's chat, in the order it happened. This replaces "cards pinned on top of chat" from
+iteration 9; the card itself, My predictions and the ask bar are unchanged.
+
+### What appears in chat (`components/StreamChat.tsx`, `EventLine`)
+
+| Event | Viewer sees | Creator sees |
+|---|---|---|
+| Question asked | "{Creator} asks" + the question, time left, `Yes ×1.55` / `No ×2.53`. Tap side, tap stake, tap `Predict`. | The question with `31% yes · 141 in`, countdown, `Stop` |
+| A viewer predicts | Own: "You predicted · question" + `Yes 10.00 → 15.48` (links to the prediction page). Others: a small "name predicted Yes" line now and then. | The small lines |
+| Answers closed | "Answers closed · question" | "What happened?" + `Yes` / `No` / `Cancel`, then a confirm tap |
+| Result posted | "Result · question" + `Yes won`, or your own line: `You won 15.48 · paid at 13:50` / `No won · you lost 10.00` | "Result · question" + `Yes won` |
+| Paid | `+15.48 USDC paid to you` (winners only) | nothing |
+
+Rules:
+
+- Entries are history: they stay where they happened. A question you answered becomes "{Creator} asked: ..." and your prediction is a new line at the bottom.
+- An entry that still needs you (viewer: an open question you have not answered; creator: an open question or a result to post) is **repeated at the top of chat only while its own line is scrolled out of view**, and disappears from there the moment you act on it. Nothing else is ever pinned.
+- Chat does not auto-scroll while the pointer is over it or for 6 seconds after a tap, so buttons don't move under a finger.
+- On first load the timeline is seeded with the last two results, anything waiting on you, and the open questions at the bottom.
+
+### Control deck (`pages/companion/Companion.tsx`)
+
+One column, same on phone and monitor: the ask bar (mic, text, duration, `Go live`), then the chat timeline. No list, no Questions/Chat switch. The creator's own channel page is the same: ask bar on top of chat. The list view of all questions (with Finished) still exists in Studio under My questions.
+
+### For production
+
+- These are chat events: `question.asked`, `prediction.placed`, `question.closed`, `question.resolved`, `prediction.paid`, delivered on the same realtime channel as chat messages, each carrying the question id. The client renders them from live question state, so an old entry never shows stale odds.
+- "name predicted Yes" lines are simulated here. In production decide whether to show them at all, sample them, or batch them ("24 people predicted Yes"); at 1,000+ viewers unsampled lines would flood chat.

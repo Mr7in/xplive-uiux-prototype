@@ -1,7 +1,7 @@
 /**
  * Control deck (/control/:handle): the one screen a streamer needs while playing.
- * Same on a phone and on a second monitor: one bar to ask (voice or typing), then one list of the
- * creator's questions. Chat sits beside it on a wide screen and behind a switch on a phone.
+ * Same on a phone and on a second monitor: one bar to ask (voice or typing), then the stream's chat
+ * timeline, where the creator's questions, the answers and the results appear as messages.
  * Replaces the earlier companion app (tabs, hold buttons, lock screen, evidence-clip wait).
  * PLACEHOLDER: auth scoped to the channel (owner, later mods).
  */
@@ -14,7 +14,7 @@ import { accounts, useStore } from "@/lib/store";
 import { streamerByHandle, type Streamer } from "@/data/streamers";
 import { ChannelAvatar, LiveBadge } from "@/components/xp";
 import { LogoMark } from "@/components/brand/Logo";
-import { DeckBoard, DeckClock, useDeck } from "@/components/deck";
+import { AskBar, DeckClock, useDeck } from "@/components/deck";
 import { StreamChat } from "@/components/StreamChat";
 import { useMedia } from "@/lib/useMedia";
 import { Button } from "@/components/ui/button";
@@ -100,21 +100,14 @@ function Deck({ s }: { s: Streamer }) {
   const { signOut } = useStore();
   const d = useDeck(s.handle);
   const lanes = useMedia("(min-width: 768px)");
-  const wide = useMedia("(min-width: 1280px)");
-  const [view, setView] = React.useState<"questions" | "chat">("questions");
 
-  // A question just closed: buzz the phone and bring the result card into view.
+  // A question just closed: buzz the phone. The "What happened?" line is already in the timeline.
   const seen = React.useRef(d.todo.length);
   React.useEffect(() => {
-    if (d.todo.length > seen.current) {
-      try { navigator.vibrate?.([60, 40, 60]); } catch { /* not supported */ }
-      setView("questions");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    if (d.todo.length > seen.current) { try { navigator.vibrate?.([60, 40, 60]); } catch { /* not supported */ } }
     seen.current = d.todo.length;
   }, [d.todo.length]);
 
-  const chat = <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-full min-h-[420px]" />;
   return (
     <div className="min-h-[100dvh] bg-background">
       <header className="flex items-center gap-3 border-b px-4 py-2.5">
@@ -129,17 +122,10 @@ function Deck({ s }: { s: Streamer }) {
         <Button variant="ghost" size="icon-sm" aria-label="Log out" onClick={() => { signOut(); toast("Logged out of the control deck"); }}><LogOut /></Button>
       </header>
 
-      {!wide && (
-        <div className="flex gap-1 px-4 pt-3" role="tablist" aria-label="Deck view">
-          {(["questions", "chat"] as const).map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cn("h-9 rounded-full px-4 text-sm", view === v ? "bg-foreground font-semibold text-background" : "text-label hover:text-foreground")}>{v === "questions" ? "Questions" : "Chat"}</button>
-          ))}
-        </div>
-      )}
-
-      <main className={cn("px-4 py-5 md:px-6", wide && "grid grid-cols-[minmax(0,1fr)_340px] gap-5")}>
-        {(wide || view === "questions") && <DeckBoard handle={s.handle} stack={!lanes} className="mx-auto w-full max-w-[820px]" />}
-        {(wide || view === "chat") && <aside aria-label="Chat" className={cn(wide ? "sticky top-5 h-[calc(100dvh-100px)] self-start" : "h-[calc(100dvh-190px)]")}>{chat}</aside>}
+      {/* One column, same on a phone and a monitor: ask on top, then the stream's timeline. */}
+      <main className="mx-auto flex h-[calc(100dvh-57px)] w-full max-w-[760px] flex-col gap-3 px-3 py-3 md:px-6 md:py-5">
+        <AskBar handle={s.handle} stack={!lanes} />
+        <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="min-h-0 flex-1" />
       </main>
     </div>
   );
