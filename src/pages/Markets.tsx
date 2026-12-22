@@ -25,108 +25,32 @@ const TABS: { v: MStatus; label: string; empty: string }[] = [
 ];
 
 export default function Markets() {
-  usePageMeta("Predictions", "Every open YES/NO question on xp.live, sorted by size and closing time.");
+  usePageMeta("Predictions", "Every open YES/NO question on xp.live, and your own predictions.");
   const { markets, user } = useStore();
   const [params, setParams] = useSearchParams();
-  const status = (params.get("status") as MStatus) || "open";
-  // Logged in, the page opens on the viewer's own predictions; public questions sit under "All questions".
-  // Creators open on "My questions" (their to-dos); everyone else on "My predictions".
-  const tasks = useCreatorTasks();
-  const asked = params.get("view");
-  const view = !user ? "all" : asked === "all" ? "all" : asked === "mine" ? "mine" : tasks.isCreator && asked !== "mine" ? "questions" : "mine";
-  const setStatus = (v: string) => setParams({ view: "all", status: v });
-  const [sort, setSort] = React.useState("pool");
-  const [cat, setCat] = React.useState("all");
+  // Logged in, this page is your predictions and transactions. Open questions from every channel are one link away.
+  const mine = !!user && params.get("view") !== "all";
+  const open = markets.filter((m) => m.status === "open").sort((a, b) => pool(b) - pool(a));
 
-  const open = markets.filter((m) => m.status === "open");
-  const list = (s: MStatus) =>
-    markets
-      .filter((m) => m.status === s && (cat === "all" || streamerByHandle(m.handle)?.category === cat))
-      .sort((a, b) =>
-        sort === "closing" ? (a.secondsLeft ?? a.closedMinsAgo ?? 0) - (b.secondsLeft ?? b.closedMinsAgo ?? 0) : sort === "predictors" ? b.predictors - a.predictors : pool(b) - pool(a)
-      );
-
-  const st = ledgerStats(markets);
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
-      <PageHeader title="Predictions" />
-      {user && (
-        <Tabs value={view} onValueChange={(v) => setParams({ view: v })} className="mt-6">
-          <TabsList>
-            {tasks.isCreator && <TabsTrigger value="questions">My questions {tasks.todo.length > 0 && <span className="rounded bg-warn/20 px-1.5 font-mono text-xs text-warn">{tasks.todo.length} to do</span>}</TabsTrigger>}
-            <TabsTrigger value="mine">My predictions</TabsTrigger>
-            <TabsTrigger value="all">All questions <span className="font-mono text-xs text-muted-foreground">{open.length} open</span></TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
-      {view === "questions" ? (
-        <div className="mt-6"><CreatorQuestions tab={(params.get("tab") as TaskGroup) || null} onTab={(t) => setParams({ view: "questions", tab: t })} /></div>
-      ) : view === "mine" ? (
-        <MyPredictions group={(params.get("group") as Group) || null} onGroup={(g) => setParams({ view: "mine", group: g })} onBrowse={() => setParams({ view: "all", status: "open" })} />
-      ) : <>
-      {/* Wall of impact: platform settlement data, computed from the same dataset as every other screen. */}
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-5">
-        {[
-          ["Open now", fmt(open.length)],
-          ["Settled in the last 7 days", fmt(st.settledThisWeek)],
-          ["Winners paid in the last 24 h", fmt(st.winnersPaid24h)],
-          ["Paid out in the last 7 days", `${compact(Math.round(st.paidThisWeek))} USDC`],
-          ["Median from result to payout", `${st.medianPayoutMin} min`],
-        ].map(([k, v]) => (
-          <div key={k} className="bg-card px-4 py-3"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 font-mono text-xl font-bold tabular">{v}</dd></div>
-        ))}
-      </dl>
-
-      <Tabs value={status} onValueChange={setStatus} className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <TabsList>
-            {TABS.map((t) => (
-              <TabsTrigger key={t.v} value={t.v}>{t.label} <span className="font-mono text-xs text-muted-foreground">{markets.filter((m) => m.status === t.v).length}</span></TabsTrigger>
-            ))}
-          </TabsList>
-          <div className="flex gap-2 pb-1">
-            <div className="w-44">
-              <Select value={cat} onValueChange={setCat}>
-                <SelectTrigger aria-label="Category"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All categories</SelectItem>
-                  {categories.map((c) => <SelectItem key={c.slug} value={c.slug}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-40">
-              <Select value={sort} onValueChange={setSort}>
-                <SelectTrigger aria-label="Sort"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pool">Biggest pool</SelectItem>
-                  <SelectItem value="closing">{status === "open" ? "Closing soon" : "Most recent"}</SelectItem>
-                  <SelectItem value="predictors">Most predictors</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+    <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
+      <PageHeader title={mine ? "My predictions" : "Open questions"} />
+      {mine ? (
+        <MyPredictions group={(params.get("group") as Group | "tx") || null} onGroup={(g) => setParams({ group: g })} onBrowse={() => setParams({ view: "all" })} />
+      ) : (
+        <>
+          {user && <button type="button" onClick={() => setParams({})} className="mt-2 text-sm text-label hover:text-foreground">← My predictions</button>}
+          <div className="mt-6">
+            {open.length
+              ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{open.map((m) => <MarketCard key={m.id} m={m} />)}</div>
+              : <EmptyState icon={Trophy} title="No questions are open right now" />}
           </div>
-        </div>
-        {TABS.map((t) => (
-          <TabsContent key={t.v} value={t.v}>
-            {t.v === "settled" ? <Ledger rows={list("settled").sort((a, b) => settledAt(b) - settledAt(a))} /> : list(t.v).length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{list(t.v).map((m) => <MarketCard key={m.id} m={m} />)}</div>
-            ) : (
-              <EmptyState icon={Trophy} title={cat === "all" ? t.empty : `Nothing in ${categoryBySlug(cat)?.name} here`} />
-            )}
-          </TabsContent>
-        ))}
-      </Tabs>
-
-      {status !== "settled" && (
-        <section className="mt-12">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-xl font-bold">Recent results</h2>
-            <button type="button" onClick={() => setStatus("settled")} className="text-sm text-label hover:text-foreground">Full ledger →</button>
-          </div>
-          <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
-        </section>
+          <section className="mt-12">
+            <h2 className="mb-3 font-display text-xl font-bold">Recent results</h2>
+            <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
+          </section>
+        </>
       )}
-      </>}
     </div>
   );
 }

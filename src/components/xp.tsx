@@ -175,31 +175,24 @@ export function SideChip({ side, className }: { side: "YES" | "NO"; className?: 
 /** Compact market tile used in grids (home, markets, category). */
 export function MarketCard({ m, className }: { m: Market; className?: string }) {
   const s = streamerByHandle(m.handle)!;
-  const p = yesPct(m);
   return (
     <Link
       to={`/${m.handle}`}
       className={cn("group flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 transition hover:border-input hover:bg-surface-2/60", className)}
     >
+      {/* Same shape as the question card on a channel: who, time left, the question, what each side pays. */}
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
           <ChannelAvatar s={s} size={24} ring={false} />
           <span className="truncate text-sm text-label">{s.name}</span>
-          {s.live && m.status === "open" && <LiveBadge className="scale-90" />}
         </span>
-        <MarketStatus m={m} />
+        {m.status === "open" ? <span className="font-mono text-xs font-bold tabular text-muted-foreground">{timeLeft(m.secondsLeft ?? 0)}</span> : <MarketStatus m={m} />}
       </div>
       <p className="line-clamp-2 min-h-[2.75rem] font-display text-[17px] font-semibold leading-snug group-hover:underline">{m.question}</p>
-      <SplitBar m={m} thin />
-      <div className="flex items-center justify-between font-mono text-xs tabular">
-        <span className="text-yes">YES {p}%</span>
-        <span className="text-muted-foreground">{compactUSDC(pool(m))} · {fmt(m.predictors)}</span>
-        <span className="text-no">{100 - p}% NO</span>
-      </div>
       {m.status === "open" && (
         <div className="grid grid-cols-2 gap-2">
-          <span className="rounded-lg bg-yes-tint px-3 py-2 text-sm font-semibold text-yes">Yes <span className="float-right font-mono text-xs leading-5">{multiplier(m, "YES").toFixed(2)}×</span></span>
-          <span className="rounded-lg bg-no-tint px-3 py-2 text-sm font-semibold text-no">No <span className="float-right font-mono text-xs leading-5">{multiplier(m, "NO").toFixed(2)}×</span></span>
+          <span className="flex items-center justify-between rounded-lg bg-yes-tint px-3 py-2 text-sm font-bold text-yes">Yes <span className="font-mono text-xs tabular">×{multiplier(m, "YES").toFixed(2)}</span></span>
+          <span className="flex items-center justify-between rounded-lg bg-no-tint px-3 py-2 text-sm font-bold text-no">No <span className="font-mono text-xs tabular">×{multiplier(m, "NO").toFixed(2)}</span></span>
         </div>
       )}
     </Link>

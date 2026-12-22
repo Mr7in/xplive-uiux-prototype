@@ -11,7 +11,7 @@ export default function StudioPredictions() {
   const handle = user?.channel ?? "";
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <PageHeader title="My questions" description="Ask, watch and post results. The control deck is this same board for your phone or second screen."
+      <PageHeader title="My questions"
         actions={<Button asChild variant="outline"><Link to={`/control/${handle}`}>Open control deck</Link></Button>} />
       {/* Asking and posting results live on the control deck, so there is one place to run questions. */}
       <DeckBoard handle={handle} />

@@ -1,7 +1,7 @@
 /**
  * Control deck (/control/:handle): the one screen a streamer needs while playing.
- * Same layout on a phone and on a second monitor: a strip that says what to do now, then three lanes
- * (Ask, Open now, Results). Chat sits beside the lanes on a wide screen and behind a switch on a phone.
+ * Same on a phone and on a second monitor: one bar to ask (voice or typing), then one list of the
+ * creator's questions. Chat sits beside it on a wide screen and behind a switch on a phone.
  * Replaces the earlier companion app (tabs, hold buttons, lock screen, evidence-clip wait).
  * PLACEHOLDER: auth scoped to the channel (owner, later mods).
  */
@@ -138,7 +138,7 @@ function Deck({ s }: { s: Streamer }) {
       )}
 
       <main className={cn("px-4 py-5 md:px-6", wide && "grid grid-cols-[minmax(0,1fr)_340px] gap-5")}>
-        {(wide || view === "questions") && <DeckBoard handle={s.handle} rail={!lanes} />}
+        {(wide || view === "questions") && <DeckBoard handle={s.handle} stack={!lanes} className="mx-auto w-full max-w-[820px]" />}
         {(wide || view === "chat") && <aside aria-label="Chat" className={cn(wide ? "sticky top-5 h-[calc(100dvh-100px)] self-start" : "h-[calc(100dvh-190px)]")}>{chat}</aside>}
       </main>
     </div>

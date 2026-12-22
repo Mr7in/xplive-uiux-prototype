@@ -9,8 +9,8 @@ import { categoryBySlug } from "@/data/categories";
 import { LivePlayer, type PlayerHandle } from "@/components/LivePlayer";
 import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
-import { PinnedQuestions, StreamChat } from "@/components/StreamChat";
-import { QuestionTimeline, useChannelTimeline } from "@/components/QuestionTimeline";
+import { StreamChat } from "@/components/StreamChat";
+import { LiveQuestions } from "@/components/predict";
 import { DeckBoard } from "@/components/deck";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
@@ -120,74 +120,16 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
   );
 }
 
-/** A channel that has never asked a question: never a blank rail. */
-function NoQuestion({ s }: { s: Streamer }) {
-  const { markets } = useStore();
-  const guard = useRequireAuth();
-  const openElsewhere = streamers
-    .filter((x) => x.live && x.handle !== s.handle && markets.some((m) => m.handle === x.handle && m.status === "open"))
-    .sort((a, b) => Number(b.category === s.category) - Number(a.category === s.category) || b.viewers - a.viewers)
-    .slice(0, 3);
-  return (
-    <div className="rounded-2xl border bg-card p-5">
-      <p className="font-display text-lg font-semibold">{s.name} hasn’t asked a question yet.</p>
-      <p className="mt-1 text-sm text-label">Questions appear here during the stream.</p>
-      <Button variant="outline" className="mt-3 w-full" onClick={() => guard(() => /* PLACEHOLDER: notification service */ toast.success(`We’ll tell you when ${s.name} opens a question`, { description: "Preview: no notification is actually sent." }))}><Bell /> Notify me when a question opens</Button>
-      {openElsewhere.length > 0 && (
-        <div className="mt-5">
-          <p className="mb-2 text-sm font-semibold">Live now with an open question</p>
-          <ul className="space-y-2">
-            {openElsewhere.map((x) => {
-              const m = markets.find((y) => y.handle === x.handle && y.status === "open")!;
-              return (
-                <li key={x.handle}>
-                  <Link to={`/${x.handle}`} className="flex items-center gap-3 rounded-xl border p-2.5 hover:border-input">
-                    <ChannelAvatar s={x} size={36} />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{x.name} <span className="font-normal text-muted-foreground">· {categoryBySlug(x.category)?.name}</span></span><span className="block truncate text-xs text-label">{m.question}</span></span>
-                    <span className="shrink-0 font-mono text-xs tabular text-label">{timeLeft(m.secondsLeft ?? 0)}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
- * Right rail: two tabs, Chat and Questions. Chat comes first (streaming first) with the open questions
- * pinned on top; Questions is the channel's whole timeline. The channel owner gets the control deck's
- * lanes there instead, so they can ask and post results without leaving their channel page.
+ * Right rail: chat, with the channel's questions pinned on top of it. No tabs. Viewers get the
+ * question cards; the channel owner gets the same ask bar and list as the control deck.
  */
 function Rail({ s }: { s: Streamer }) {
   const { user } = useStore();
   const owner = user?.channel === s.handle;
-  const t = useChannelTimeline(s.handle);
-  // The creator lands on their questions while a result is due, so the task is the first thing they see.
-  const [tab, setTab] = React.useState(owner && t.waiting.length ? "questions" : "chat");
-  React.useEffect(() => { if (owner && t.waiting.length) setTab("questions"); }, [owner, t.waiting.length]);
   return (
-    <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-3 border-b-0">
-        <TabsTrigger value="chat">Chat</TabsTrigger>
-        <TabsTrigger value="questions">
-          {owner ? "Your questions" : "Questions"}
-          {owner && t.waiting.length ? <span className="rounded bg-warn/20 px-1.5 font-mono text-[11px] text-warn">{t.waiting.length}</span>
-            : t.open.length > 0 && <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular text-foreground"><span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden />{t.open.length}<span className="sr-only"> open</span></span>}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="chat" className="pt-0" forceMount hidden={tab !== "chat"}>
-        <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(480px,62vh)] md:h-[560px] xl:h-[calc(100vh-11rem)] xl:max-h-[760px]"
-          pinned={t.open.length ? <PinnedQuestions list={t.open} onOpen={() => setTab("questions")} /> : undefined} />
-      </TabsContent>
-      <TabsContent value="questions" className="pt-0">
-        {owner ? (
-          <DeckBoard handle={s.handle} rail />
-        ) : <QuestionTimeline s={s} empty={<NoQuestion s={s} />} />}
-      </TabsContent>
-    </Tabs>
+    <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(620px,78vh)] md:h-[640px] xl:h-[calc(100vh-7rem)] xl:max-h-[860px]"
+      pinned={owner ? <div className="p-2.5"><DeckBoard handle={s.handle} stack /></div> : <LiveQuestions handle={s.handle} />} />
   );
 }
 

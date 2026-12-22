@@ -1,14 +1,13 @@
 import * as React from "react";
-import { ChevronRight, ShieldCheck, Smile } from "lucide-react";
+import { ShieldCheck, Smile } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useRequireAuth } from "@/components/auth";
 import { chatLines, chatUsers } from "@/data/viewer";
-import type { Market } from "@/data/markets";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn, sanitizeChat, timeLeft } from "@/lib/utils";
+import { cn, sanitizeChat } from "@/lib/utils";
 
 interface ChatMsg { id: number; user: string; color: string; text: string; kind?: "event" | "creator" | "me" }
 
@@ -34,31 +33,6 @@ function useChat(handle: string, live: boolean, creatorName: string) {
   }, [handle, live, creatorName, seed]);
   return [msgs, setMsgs] as const;
 }
-
-/**
- * Open questions pinned at the top of chat (the Twitch "prediction in chat" pattern): the stream and
- * the conversation stay primary, the questions are one tap away. With several open, it counts them
- * and shows the one closing first.
- */
-export function PinnedQuestions({ list, onOpen, className }: { list: Market[]; onOpen: () => void; className?: string }) {
-  if (!list.length) return null;
-  const m = [...list].sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0))[0];
-  const secs = m.secondsLeft ?? 0;
-  const many = list.length > 1;
-  return (
-    <button type="button" onClick={onOpen} className={cn("group flex w-full items-center gap-3 rounded-xl border border-neon/40 bg-neon/[0.04] px-3 py-2.5 text-left transition hover:border-neon/70", className)}>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-xs text-label">
-          <span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden /> {many ? `${list.length} questions open · next closes in` : "Question open ·"} <span className={cn("font-mono tabular", secs <= 30 ? "font-bold text-warn" : "text-foreground")}>{timeLeft(secs)}</span>
-        </span>
-        <span className="mt-0.5 line-clamp-2 block text-sm font-semibold leading-snug">{m.question}</span>
-      </span>
-      <span className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-neon">Predict <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
-    </button>
-  );
-}
-/** Kept for the home page: one pinned question. */
-export const PinnedQuestion = ({ m, onOpen, className }: { m: Market; onOpen: () => void; className?: string }) => <PinnedQuestions list={[m]} onOpen={onOpen} className={className} />;
 
 /** Default emotes every channel has, so the picker is never empty. PLACEHOLDER: global + channel emotes from the emote service. */
 const EMOTES = ["😂", "🔥", "👏", "😮", "💀", "🙏", "❤️", "👀", "🎉", "😭", "💪", "🤝", "GG", "LFG", "F", "W"];
@@ -86,7 +60,8 @@ export function StreamChat({ handle, live, creatorName, pinned, className }: { h
   };
   return (
     <section aria-label="Stream chat" className={cn("flex min-h-0 flex-col overflow-hidden rounded-2xl border bg-card", className)}>
-      {pinned && <div className="border-b p-2.5">{pinned}</div>}
+      {/* Questions sit on top of chat (the Twitch "prediction in chat" pattern). Empty when there are none. */}
+      {pinned && <div className="max-h-[62%] shrink-0 overflow-y-auto border-b empty:hidden">{pinned}</div>}
       <ol ref={listRef} onScroll={(e) => { const el = e.currentTarget; setPaused(el.scrollHeight - el.scrollTop - el.clientHeight > 40); }} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 py-3 text-sm" aria-live="polite" aria-relevant="additions">
         {msgs.map((m) => (
           <li key={m.id} className={cn("chat-safe leading-relaxed", m.kind === "creator" && "rounded-md bg-neon/[0.06] px-2 py-1")}>

@@ -6,6 +6,7 @@
  * PLACEHOLDER: GET /me/positions (with market state) from the platform API.
  */
 import * as React from "react";
+import { TxLink } from "@/components/WalletDialogs";
 import { Link } from "react-router-dom";
 import { ChevronRight, Loader2, Trophy } from "lucide-react";
 import { useStore, backToYou, type Position } from "@/lib/store";
@@ -104,76 +105,59 @@ export function useMyRows(): Row[] {
 /** When the row's last thing happened, for sorting newest first. */
 const lastEvent = ({ p, m }: Row) => Math.max(at(p.placedMinsAgo, p.placedAt), m.status === "settled" ? paidAt(m) ?? settledAt(m) : 0, m.status === "voided" ? closedAt(m) : 0);
 
-const GROUPS: { v: Group; label: string; empty: string }[] = [
-  { v: "active", label: "Open", empty: "No predictions on open questions. Find a live question and make your pick." },
-  { v: "waiting", label: "Waiting", empty: "Nothing waiting. Predictions show here between answers closing and your money moving." },
-  { v: "done", label: "Done", empty: "No finished predictions yet." },
-];
-const DONE_FILTERS = [["all", "All"], ["won", "Won"], ["lost", "Lost"], ["refunded", "Refunded"]] as const;
+type View = "active" | "done" | "tx";
+const VIEWS: { v: View; label: string }[] = [{ v: "active", label: "Active" }, { v: "done", label: "Finished" }, { v: "tx", label: "Transactions" }];
 
-/** Logged-in view of the Predictions page. */
-export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | null; onGroup: (g: Group) => void; onBrowse: () => void }) {
-  const { balance } = useStore();
+/**
+ * Logged-in view of the Predictions page (iteration 9): what you predicted on, and your transactions.
+ * Three pills, one list. Balance is already in the top bar, so there is no summary strip.
+ */
+export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | "tx" | null; onGroup: (g: Group | "tx") => void; onBrowse: () => void }) {
+  const { transfers, positions } = useStore();
   const rows = useMyRows();
-  const [doneFilter, setDoneFilter] = React.useState<string>("all");
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(tick, 1000); return () => window.clearInterval(t); }, []);
 
-  const by = (g: Group) => rows.filter((r) => groupOf(r) === g).sort((a, b) => g === "active" ? (a.m.secondsLeft ?? 0) - (b.m.secondsLeft ?? 0) : lastEvent(b) - lastEvent(a));
-  const active = by("active"), waiting = by("waiting"), done = by("done");
-  const current: Group = group ?? (active.length ? "active" : waiting.length ? "waiting" : "done");
-  const list = { active, waiting, done }[current].filter((r) => current !== "done" || doneFilter === "all" || r.o.key === doneFilter);
-
-  const inPlay = active.reduce((a, r) => a + (r.p.tx === "failed" ? 0 : r.p.amount), 0);
-  const locked = waiting.reduce((a, r) => a + r.p.amount, 0);
-  const settled = done.filter((r) => r.o.key === "won" || r.o.key === "lost");
-  const won = settled.filter((r) => r.o.key === "won");
-  const net = settled.reduce((a, r) => a + (r.o.key === "won" ? backToYou(r.m, r.p) - r.p.amount : -r.p.amount), 0);
+  const active = rows.filter((r) => groupOf(r) !== "done").sort((a, b) => Number(b.m.status === "open") - Number(a.m.status === "open") || lastEvent(b) - lastEvent(a));
+  const done = rows.filter((r) => groupOf(r) === "done").sort((a, b) => lastEvent(b) - lastEvent(a));
+  const view: View = group === "tx" ? "tx" : group === "done" ? "done" : group ? "active" : active.length || !done.length ? "active" : "done";
+  const list = view === "active" ? active : done;
+  const posIds = new Set(positions.map((p) => p.id));
 
   return (
     <>
-      {/* Where your money is: one strip, four places. PLACEHOLDER: wallet balance + position aggregates from the API. */}
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4">
-        <Cell k="Wallet" v={fmtUSD2(balance)} />
-        <Cell k="In open questions" v={fmtUSD2(inPlay)} />
-        <Cell k="Waiting for payout" v={fmtUSD2(locked)} />
-        <Cell k="Won and lost" v={`${net >= 0 ? "+" : "−"}${fmtUSD2(Math.abs(net))}`} neon={net > 0} />
-      </dl>
-
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={current} onValueChange={(v) => onGroup(v as Group)}>
+        <Tabs value={view} onValueChange={(v) => onGroup(v as View)}>
           <PillTabsList aria-label="My predictions">
-            {GROUPS.map((g) => <PillTabsTrigger key={g.v} value={g.v}>{g.label} <span className="ml-1 font-mono text-xs tabular opacity-70">{{ active, waiting, done }[g.v].length}</span></PillTabsTrigger>)}
+            {VIEWS.map((g) => <PillTabsTrigger key={g.v} value={g.v}>{g.label}{g.v !== "tx" && <span className="ml-1.5 font-mono text-xs tabular opacity-70">{(g.v === "active" ? active : done).length}</span>}</PillTabsTrigger>)}
           </PillTabsList>
         </Tabs>
-        {current === "done" && done.length > 0 && (
-          <div className="flex gap-1 text-sm" role="group" aria-label="Filter finished predictions">
-            {DONE_FILTERS.map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setDoneFilter(v)} aria-pressed={doneFilter === v} className={cn("rounded-full px-3 py-1", doneFilter === v ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
-            ))}
-          </div>
-        )}
+        <button type="button" onClick={onBrowse} className="text-sm text-label hover:text-foreground">Open questions →</button>
       </div>
+
       <div className="mt-4">
-        {list.length ? (
+        {view === "tx" ? (
+          transfers.length ? (
+            <ul className="divide-y overflow-hidden rounded-xl border">
+              {transfers.map((t) => (
+                <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-4 py-3 text-sm md:grid-cols-[130px_minmax(0,1fr)_auto_110px]">
+                  <span className="hidden text-muted-foreground md:block">{when(at(t.minsAgo, t.at))}</span>
+                  <span className="min-w-0 truncate">{t.marketId && posIds.has(t.id.slice(2)) ? <Link to={`/predictions/${t.id.slice(2)}`} className="hover:underline">{t.label}</Link> : t.label}</span>
+                  <span className="hidden md:block"><TxLink hash={t.txHash} pending={t.state === "pending"} /></span>
+                  <span className={cn("text-right font-mono tabular", t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : ""}{fmtUSD2(t.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <EmptyState icon={Trophy} title="No transactions yet" />
+        ) : list.length ? (
           <ul className="divide-y overflow-hidden rounded-xl border">
             {list.map((r) => <PredictionRow key={r.p.id} r={r} />)}
           </ul>
         ) : (
-          <EmptyState icon={Trophy} title={GROUPS.find((g) => g.v === current)!.empty} action={current !== "done" ? <Button variant="outline" onClick={onBrowse}>See open questions</Button> : undefined} />
+          <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} action={view === "active" ? <Button variant="outline" onClick={onBrowse}>See open questions</Button> : undefined} />
         )}
       </div>
     </>
-  );
-}
-
-function Cell({ k, v, sub, neon }: { k: string; v: string; sub?: React.ReactNode; neon?: boolean }) {
-  return (
-    <div className="bg-card px-4 py-3">
-      <dt className="text-xs text-muted-foreground">{k}</dt>
-      <dd className={cn("mt-1 font-mono text-xl font-bold tabular", neon && "text-neon")}>{v} <span className="font-sans text-xs font-normal text-muted-foreground">USDC</span></dd>
-      {sub && <dd className="mt-0.5 text-xs text-muted-foreground">{sub}</dd>}
-    </div>
   );
 }
 
@@ -184,7 +168,7 @@ function shortStatus({ p, m, o }: Row): { label: string; tone?: "neon" | "warn" 
     case "failed": return { label: "Not placed", tone: "muted" };
     case "open": return { label: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
     case "awaiting": return { label: "Waiting for result" };
-    case "challenge": return m.outcome === p.side ? { label: `Winning · final ${clock(challengeEnds(m))}`, tone: "neon" } : { label: `Losing · final ${clock(challengeEnds(m))}`, tone: "muted" };
+    case "challenge": return m.outcome === p.side ? { label: `Won · paid at ${clock(challengeEnds(m))}`, tone: "neon" } : { label: "Lost", tone: "muted" };
     case "held": return { label: "Under review", tone: "warn" };
     case "won": return { label: "Won", tone: "neon" };
     case "lost": return { label: "Lost", tone: "muted" };

@@ -386,3 +386,43 @@ What changed (structure and flows from iteration 7 are unchanged):
 - Track-record line removed from the channel header and the rail (the `TrackRecordGrid` component is kept but not shown anywhere now). Footer legal text is one line.
 
 Removed copy still matters for production in two places: the rule that an unanswered question is refunded after 60 minutes, and the 30-minute challenge period. Both now live on How it works and on the prediction page, not on every card.
+
+
+## Iteration 9: predictions rebuilt from scratch (22 Dec 2026)
+
+Iterations 7 and 8 were still too hard to grasp. The prediction UI was thrown away and rebuilt around the
+simplest model there is (think Polymarket): **a question, the odds, Yes or No, then your list and your history.**
+Studio, the brand and everything outside predictions are unchanged. Sections above that describe lanes, a
+timeline rail, a "Questions" tab or a ticket are history; this section is the spec.
+
+### Viewer (`components/predict.tsx`)
+
+- Questions are cards **pinned on top of chat**. No tabs, no groups, no progress bars. No card when nothing is open.
+- Open question: the question, time left, `Yes ×1.55` / `No ×2.53`. Tap a side, tap a stake (1, 5, 10, 25, 50), tap `Predict Yes · win 15.48`. Three taps.
+- After predicting, the same card shows one line: `Yes 10.00 → 15.48`, then `· waiting for result`, then `You won 15.48 · paid at 13:50` or `No won · you lost 10.00`. The card links to the prediction page.
+- A closed question stays on the channel only for people who predicted on it, and only until 10 minutes after it is paid (`LINGER_MS`).
+- Left out on purpose, to decide before production: custom stake amount, adding to an existing prediction, "notify me", the rule text on the card. The 30-minute challenge period is only visible as "paid at HH:MM" here; challenging happens on the prediction page.
+
+### My predictions (`pages/Markets.tsx`, `components/myPredictions.tsx`)
+
+- `/markets` logged in: three pills, **Active, Finished, Transactions**, one list. No summary strip (balance is in the top bar).
+- A row: question, creator, one status, `Yes 5.00 → 11.53` (or `+6.53` / `−5.00` when finished).
+- Open questions from all channels are behind one link (`?view=all`): a grid of cards plus recent results. Logged out, that is the page.
+- The creator's "My questions" tab is gone from this page; creators use the control deck.
+
+### Streamer (`components/deck.tsx`, `/control/:handle`)
+
+- **One bar to ask**: mic, text field, duration, `Go live`. The mic uses the browser's speech recognition when available and otherwise types out a saved question (emulated). Saved questions drop down when the empty field is focused.
+- **One list** of the creator's questions; each row carries its one action:
+  - open: `31% yes · 141 in`, countdown, `Stop`
+  - answers closed (highlighted, always first): "What happened?" with `Yes` / `No` / `Cancel`, then a confirm tap (`Post Yes`)
+  - result posted: `Yes · final 13:10`
+  - finished: folded under "Finished"
+- The same component is on the full-screen control deck (phone and second monitor, chat beside it), in Studio and on top of chat on the creator's own channel page.
+- Removed: the three lanes, the check step before going live (you read the text in the bar before tapping Go live), `+1 min`, the list of cancel reasons, pool amounts. A wrong question is fixed with `Stop` (nobody answered: it just closes) or `Stop` then `Cancel` (everyone refunded).
+
+### Files
+
+- New: `components/predict.tsx`. Rewritten: `components/deck.tsx`, `pages/Markets.tsx`, `components/myPredictions.tsx` (list part), `MarketCard` in `components/xp.tsx`.
+- Deleted: `components/QuestionTimeline.tsx`, `components/PredictPanel.tsx`, the pinned-question strip in `StreamChat.tsx`.
+- Unchanged: store, ledger, stages (`stageOf`), settlement rules, sign-up, wallet, Studio.

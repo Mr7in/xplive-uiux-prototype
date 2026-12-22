@@ -9,8 +9,8 @@ import { pool, yesPct, type Market } from "@/data/markets";
 import { paidOut, winners } from "@/lib/ledger";
 import { LiveGrid } from "@/components/LiveGrid";
 import { LivePlayer } from "@/components/LivePlayer";
-import { PinnedQuestions, StreamChat } from "@/components/StreamChat";
-import { QuestionTimeline } from "@/components/QuestionTimeline";
+import { StreamChat } from "@/components/StreamChat";
+import { LiveQuestions } from "@/components/predict";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMedia } from "@/lib/useMedia";
 import { CategoryCard, ChannelAvatar, LiveBadge, MarketCard, MarketStatus, SectionHeader, SplitBar, StreamCard, ViewerCount, Verified, categoryStats } from "@/components/xp";
@@ -25,7 +25,6 @@ function Hero() {
     []
   );
   const [i, setI] = React.useState(0);
-  const [tab, setTab] = React.useState("chat");
   const s = featured[i];
   const m = markets.find((x) => x.handle === s.handle && x.status === "open") ?? markets.find((x) => x.handle === s.handle)!;
   const open = m.status === "open";
@@ -69,17 +68,7 @@ function Hero() {
         </div>
 
         <div className="relative hidden xl:block">
-          <Tabs value={tab} onValueChange={setTab} className="absolute inset-0 flex flex-col">
-            <TabsList className="mb-3 shrink-0 border-b-0">
-              <TabsTrigger value="chat">Chat</TabsTrigger>
-              <TabsTrigger value="question">Questions{open && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-label="open" />}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="chat" className="min-h-0 flex-1 pt-0" forceMount hidden={tab !== "chat"}>
-              <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="h-full"
-                pinned={open ? <PinnedQuestions list={markets.filter((x) => x.handle === s.handle && x.status === "open")} onOpen={() => setTab("question")} /> : undefined} />
-            </TabsContent>
-            <TabsContent value="question" className="min-h-0 flex-1 overflow-y-auto pt-0"><QuestionTimeline key={s.handle} s={s} /></TabsContent>
-          </Tabs>
+          <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="absolute inset-0" pinned={<LiveQuestions handle={s.handle} />} />
         </div>
       </div>
     </section>
