@@ -20,9 +20,11 @@ import { notifications } from "@/data/viewer";
 import { CreatorTaskBanner, CreatorTaskWatcher, useCreatorNotifications, type TaskNotification } from "@/components/creatorTasks";
 import { SignInDialog, useAuthDialog } from "@/components/auth";
 
+/** Top bar (iteration 11): where the streams are, where the open questions are, and your own predictions. */
 const navLinks = [
-  { to: "/markets", label: "Predictions", icon: Trophy },
-  { to: "/how-it-works", label: "How it works", icon: CircleHelp },
+  { to: "/browse", label: "Streams", icon: Trophy, mine: false },
+  { to: "/markets", label: "Predictions", icon: Trophy, mine: false },
+  { to: "/my-predictions", label: "My predictions", icon: CircleHelp, mine: true },
 ];
 
 const groups: CategoryGroup[] = ["Games", "Casino", "IRL", "Sports"];
@@ -57,7 +59,7 @@ function CategoriesMenu() {
           ))}
         </div>
         <div className="mt-4 flex justify-end border-t pt-3">
-          <Link to="/browse" className="text-sm font-semibold hover:underline">Browse all categories →</Link>
+          <Link to="/browse?tab=categories" className="text-sm font-semibold hover:underline">Browse all categories →</Link>
         </div>
       </PopoverContent>
     </Popover>
@@ -117,7 +119,10 @@ function SearchBox({ className }: { className?: string }) {
 /** Creator to-dos first (they stay unread until done), then the regular feed. */
 export function useNotifications() {
   const tasks = useCreatorNotifications();
-  const list: TaskNotification[] = [...tasks.filter((n) => n.action), ...tasks.filter((n) => !n.action), ...notifications];
+  const { user } = useStore();
+  // A brand-new account has no history, so it has no notifications either.
+  const feed = user?.id.startsWith("u-new") ? [] : notifications;
+  const list: TaskNotification[] = [...tasks.filter((n) => n.action), ...tasks.filter((n) => !n.action), ...feed];
   return { list, unread: list.filter((n) => !n.read).length };
 }
 
@@ -177,7 +182,7 @@ function AccountMenu() {
         {user.role === "creator" && <DropdownMenuItem onSelect={() => nav("/studio")}><Clapperboard /> Creator Studio</DropdownMenuItem>}
         {user.role === "admin" && <DropdownMenuItem onSelect={() => nav("/admin")}><Shield /> Admin console</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => nav("/wallet")}><Wallet /> Wallet</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => nav("/markets")}><Trophy /> My predictions</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav("/my-predictions")}><Trophy /> My predictions</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/history")}><History /> Watch history</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/settings")}><Settings /> Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/support")}><LifeBuoy /> Help &amp; support</DropdownMenuItem>
@@ -212,7 +217,7 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
 
   return (
     <nav aria-label="Channels and categories" className="flex flex-col gap-6 text-sm">
-      {user && (
+      {user && followed.length > 0 && (
         <section>
           <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">Followed channels</h2>
           <ul className="space-y-0.5">{followed.slice(0, moreFollowed ? 20 : 6).map((s) => <Row key={s.handle} s={s} />)}</ul>
@@ -220,7 +225,7 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
         </section>
       )}
       <section>
-        <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">{user ? "Recommended live" : "Live channels"}</h2>
+        <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">{user && followed.length > 0 ? "Recommended live" : "Live channels"}</h2>
         <ul className="space-y-0.5">{recommended.slice(0, moreLive ? 12 : 5).map((s) => <Row key={s.handle} s={s} />)}</ul>
         <button onClick={() => setMoreLive((v) => !v)} className="mt-1 px-2 text-xs font-semibold text-label hover:text-foreground">{moreLive ? "Show less" : "Show more"}</button>
       </section>
@@ -235,7 +240,7 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
               </NavLink>
             </li>
           ))}
-          <li><Link to="/browse" onClick={onNavigate} className="flex items-center gap-2 rounded-lg px-2 py-1.5 font-semibold hover:bg-secondary"><Compass className="h-4 w-4" /> All 20 categories</Link></li>
+          <li><Link to="/browse?tab=categories" onClick={onNavigate} className="flex items-center gap-2 rounded-lg px-2 py-1.5 font-semibold hover:bg-secondary"><Compass className="h-4 w-4" /> All 20 categories</Link></li>
         </ul>
       </section>}
     </nav>
@@ -261,9 +266,8 @@ export default function SiteLayout() {
         </Button>
         <Link to="/" aria-label="xp.live home" className="shrink-0 pt-1 min-[360px]:mr-2"><Logo size={30} /></Link>
         <nav aria-label="Main" className="hidden items-center gap-0.5 md:flex">
-          <CategoriesMenu />
-          {navLinks.map((l) => (
-            <NavLink key={l.to} to={l.to} className={({ isActive }) => cn("h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors hover:text-foreground", l.to === "/how-it-works" ? "hidden lg:inline-flex" : "inline-flex", isActive ? "text-foreground" : "text-label")}>{l.label}</NavLink>
+          {navLinks.filter((l) => !l.mine || user).map((l) => (
+            <NavLink key={l.to} to={l.to} className={({ isActive }) => cn("h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors hover:text-foreground", "inline-flex", isActive ? "text-foreground" : "text-label")}>{l.label}</NavLink>
           ))}
         </nav>
         <SearchBox className="mx-auto hidden w-full max-w-md lg:block" />
@@ -302,7 +306,7 @@ export default function SiteLayout() {
             <div className="flex h-16 shrink-0 items-center border-b px-4"><Link to="/" onClick={() => setMenuOpen(false)}><Logo size={28} /></Link></div>
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <ul className="border-b pb-3">
-                {[{ to: "/browse", label: "Browse" }, { to: "/markets", label: "Predictions" }, ...(user ? [{ to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
+                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Predictions" }, ...(user ? [{ to: "/my-predictions", label: "My predictions" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
                   <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>

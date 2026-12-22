@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useAuthDialog } from "@/components/auth";
 import { useSearchParams } from "react-router-dom";
 import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
@@ -14,7 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { compact, fmt, fmtUSD2 } from "@/lib/utils";
 import { Trophy } from "lucide-react";
-import { MyPredictions, type Group } from "@/components/myPredictions";
+import { Button } from "@/components/ui/button";
+import { MyPredictions } from "@/components/myPredictions";
 import { CreatorQuestions, useCreatorTasks, type TaskGroup } from "@/components/creatorTasks";
 
 const TABS: { v: MStatus; label: string; empty: string }[] = [
@@ -24,33 +26,39 @@ const TABS: { v: MStatus; label: string; empty: string }[] = [
   { v: "voided", label: "Voided", empty: "No voided questions." },
 ];
 
+/** Predictions (iteration 11): every open question on xp.live, one card each. A card opens its stream. */
 export default function Markets() {
-  usePageMeta("Predictions", "Every open YES/NO question on xp.live, and your own predictions.");
-  const { markets, user } = useStore();
-  const [params, setParams] = useSearchParams();
-  // Logged in, this page is your predictions and transactions. Open questions from every channel are one link away.
-  const mine = !!user && params.get("view") !== "all";
+  usePageMeta("Predictions", "Every open YES/NO question on xp.live.");
+  const { markets } = useStore();
   const open = markets.filter((m) => m.status === "open").sort((a, b) => pool(b) - pool(a));
-
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
-      <PageHeader title={mine ? "My predictions" : "Open questions"} />
-      {mine ? (
-        <MyPredictions group={(params.get("group") as Group | "tx") || null} onGroup={(g) => setParams({ group: g })} onBrowse={() => setParams({ view: "all" })} />
-      ) : (
-        <>
-          {user && <button type="button" onClick={() => setParams({})} className="mt-2 text-sm text-label hover:text-foreground">← My predictions</button>}
-          <div className="mt-6">
-            {open.length
-              ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{open.map((m) => <MarketCard key={m.id} m={m} />)}</div>
-              : <EmptyState icon={Trophy} title="No questions are open right now" />}
-          </div>
-          <section className="mt-12">
-            <h2 className="mb-3 font-display text-xl font-bold">Recent results</h2>
-            <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
-          </section>
-        </>
-      )}
+      <PageHeader title="Open questions" />
+      <div className="mt-6">
+        {open.length
+          ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{open.map((m) => <MarketCard key={m.id} m={m} />)}</div>
+          : <EmptyState icon={Trophy} title="No questions are open right now" action={<Button asChild variant="outline"><Link to="/browse">Browse live streams</Link></Button>} />}
+      </div>
+      <section className="mt-12">
+        <h2 className="mb-3 font-display text-xl font-bold">Recent results</h2>
+        <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
+      </section>
+    </div>
+  );
+}
+
+/** My predictions: the viewer's own list. Logged out, it asks to log in. */
+export function MyPredictionsPage() {
+  usePageMeta("My predictions", "Your predictions and where your money is.");
+  const { user } = useStore();
+  const auth = useAuthDialog();
+  const [params, setParams] = useSearchParams();
+  return (
+    <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
+      <PageHeader title="My predictions" />
+      {user
+        ? <MyPredictions group={params.get("group")} onGroup={(g) => setParams({ group: g })} />
+        : <EmptyState icon={Trophy} title="Log in to see your predictions" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />}
     </div>
   );
 }

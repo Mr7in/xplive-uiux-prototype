@@ -15,7 +15,7 @@ const GROUPS = ["All", "Games", "Casino", "IRL", "Sports"];
 export default function Browse() {
   usePageMeta("Browse", "Browse 20 categories of live streams: esports, slots, IRL, marble racing and more.");
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "live" ? "live" : "categories";
+  const tab = params.get("tab") === "categories" ? "categories" : "live"; // live streams first: that is what people come for
   const [group, setGroup] = React.useState("All");
   const [q, setQ] = React.useState("");
   const [sort, setSort] = React.useState("viewers");
@@ -29,11 +29,11 @@ export default function Browse() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
-      <PageHeader title="Browse" description="Find something live, or a question worth calling." />
-      <Tabs value={tab} onValueChange={(v) => setParams(v === "live" ? { tab: "live" } : {})} className="mt-6">
+      <PageHeader title="Streams" />
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "categories" ? { tab: "categories" } : {})} className="mt-6">
         <TabsList>
+          <TabsTrigger value="live">Live now <span className="font-mono text-xs text-muted-foreground">{streamers.filter((s) => s.live).length}</span></TabsTrigger>
           <TabsTrigger value="categories">Categories <span className="font-mono text-xs text-muted-foreground">{categories.length}</span></TabsTrigger>
-          <TabsTrigger value="live">Live channels <span className="font-mono text-xs text-muted-foreground">{streamers.filter((s) => s.live).length}</span></TabsTrigger>
         </TabsList>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <div className="relative w-full max-w-xs">

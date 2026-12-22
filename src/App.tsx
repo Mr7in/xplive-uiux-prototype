@@ -11,7 +11,7 @@ import AdminLayout from "@/layouts/AdminLayout";
 import Home from "@/pages/Home";
 import Browse from "@/pages/Browse";
 import Category from "@/pages/Category";
-import Markets from "@/pages/Markets";
+import Markets, { MyPredictionsPage } from "@/pages/Markets";
 import Channel from "@/pages/Channel";
 import Following from "@/pages/Following";
 import Wallet from "@/pages/Wallet";
@@ -115,6 +115,7 @@ export default function App() {
                 <Route path="/browse" element={<Browse />} />
                 <Route path="/category/:slug" element={<Category />} />
                 <Route path="/markets" element={<Markets />} />
+                <Route path="/my-predictions" element={<MyPredictionsPage />} />
                 <Route path="/following" element={<Following />} />
                 <Route path="/wallet" element={<Wallet />} />
                 <Route path="/notifications" element={<Notifications />} />
@@ -126,7 +127,7 @@ export default function App() {
                 <Route path="/legal/:doc" element={<Legal />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
                 <Route path="/tx/:hash" element={<TxRecord />} />
-                <Route path="/predictions" element={<Markets />} />
+                <Route path="/predictions" element={<MyPredictionsPage />} />
                 <Route path="/predictions/:id" element={<PredictionDetail />} />
                 <Route path="/:handle" element={<Channel />} />
                 <Route path="*" element={<NotFound />} />

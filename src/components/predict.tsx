@@ -14,7 +14,7 @@ import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { useStore, type Position } from "@/lib/store";
 import { multiplier, type Market, type Side } from "@/data/markets";
-import { challengeEnds, clock } from "@/lib/ledger";
+import { challengeEnds, clock, closedAt, stageOf } from "@/lib/ledger";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
 import { estimateBack, positionOutcome } from "@/components/trust";
@@ -109,6 +109,55 @@ export function QuestionCard({ m, className }: { m: Market; className?: string }
               </Button>
             )}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Predictions tab under the video: this stream's questions in one calm list. Open ones can be
+ * answered here too; past ones show the result and, if you took part, what happened to your money.
+ * PLACEHOLDER: GET /channels/:handle/questions (open + the last N closed).
+ */
+export function ChannelPredictions({ handle }: { handle: string }) {
+  const { markets, positions, user } = useStore();
+  const [, force] = React.useReducer((x: number) => x + 1, 0);
+  React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
+  const all = markets.filter((m) => m.handle === handle);
+  const open = all.filter((m) => m.status === "open").sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0));
+  const past = all.filter((m) => m.status !== "open").sort((a, b) => closedAt(b) - closedAt(a)).slice(0, 10);
+  if (!all.length) return <p className="py-10 text-center text-sm text-muted-foreground">No predictions on this stream yet.</p>;
+  const h = "mb-3 font-sans text-sm font-semibold tracking-normal text-label";
+  return (
+    <div className="space-y-8">
+      {open.length > 0 && (
+        <section>
+          <h3 className={h}>Open now</h3>
+          <div className="grid gap-3 md:grid-cols-2">{open.map((m) => <QuestionCard key={m.id} m={m} className="rounded-2xl border bg-card p-4" />)}</div>
+        </section>
+      )}
+      {past.length > 0 && (
+        <section>
+          <h3 className={h}>Earlier</h3>
+          <ul className="divide-y overflow-hidden rounded-xl border">
+            {past.map((m) => {
+              const st = stageOf(m);
+              const mine = user ? positions.find((p) => p.marketId === m.id && p.tx !== "failed") : undefined;
+              const row = (
+                <>
+                  <span className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 font-semibold leading-snug">{m.question}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">
+                      {st === "result" ? (mine ? null : "Waiting for result") : st === "held" ? "Under review" : st === "void" || !m.outcome ? "Cancelled" : <b className={tone(m.outcome)}>{yn(m.outcome)}</b>}
+                    </span>
+                  </span>
+                  {mine && <MyLine m={m} p={mine} className="mt-1" />}
+                </>
+              );
+              return <li key={m.id}>{mine ? <Link to={`/predictions/${mine.id}`} className="block px-4 py-3 hover:bg-secondary/40">{row}</Link> : <div className="px-4 py-3">{row}</div>}</li>;
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );

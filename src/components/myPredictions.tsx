@@ -1,6 +1,6 @@
 /**
  * "My predictions": the viewer's own positions, grouped by what is happening to their money.
- * Used by the Predictions page (/markets, logged in) and the prediction detail page (/predictions/:id).
+ * Used by the My predictions page (/my-predictions) and the prediction detail page (/predictions/:id).
  * Everything is derived from the store (positions, markets, transfers) via positionOutcome, so the
  * figures here match the channel ticket, the receipt sheet and the wallet ledger.
  * PLACEHOLDER: GET /me/positions (with market state) from the platform API.
@@ -105,57 +105,45 @@ export function useMyRows(): Row[] {
 /** When the row's last thing happened, for sorting newest first. */
 const lastEvent = ({ p, m }: Row) => Math.max(at(p.placedMinsAgo, p.placedAt), m.status === "settled" ? paidAt(m) ?? settledAt(m) : 0, m.status === "voided" ? closedAt(m) : 0);
 
-type View = "active" | "done" | "tx";
-const VIEWS: { v: View; label: string }[] = [{ v: "active", label: "Active" }, { v: "done", label: "Finished" }, { v: "tx", label: "Transactions" }];
+type View = "active" | "done";
 
 /**
- * Logged-in view of the Predictions page (iteration 9): what you predicted on, and your transactions.
- * Three pills, one list. Balance is already in the top bar, so there is no summary strip.
+ * My predictions (iteration 11): where your money is, in one sentence, then two lists.
+ * Active = still open or waiting for a result or payout. Finished = won, lost or refunded.
+ * Deposits, withdrawals and every other transaction are in the Wallet.
  */
-export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | "tx" | null; onGroup: (g: Group | "tx") => void; onBrowse: () => void }) {
-  const { transfers, positions } = useStore();
+export function MyPredictions({ group, onGroup }: { group: string | null; onGroup: (g: View) => void }) {
   const rows = useMyRows();
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(tick, 1000); return () => window.clearInterval(t); }, []);
 
   const active = rows.filter((r) => groupOf(r) !== "done").sort((a, b) => Number(b.m.status === "open") - Number(a.m.status === "open") || lastEvent(b) - lastEvent(a));
   const done = rows.filter((r) => groupOf(r) === "done").sort((a, b) => lastEvent(b) - lastEvent(a));
-  const view: View = group === "tx" ? "tx" : group === "done" ? "done" : group ? "active" : active.length || !done.length ? "active" : "done";
+  const view: View = group === "done" ? "done" : group ? "active" : active.length || !done.length ? "active" : "done";
   const list = view === "active" ? active : done;
-  const posIds = new Set(positions.map((p) => p.id));
+  const staked = active.reduce((a, r) => a + r.p.amount, 0);
+  const net = done.reduce((a, r) => a + (r.o.key === "won" ? r.o.back - r.p.amount : r.o.key === "lost" ? -r.p.amount : 0), 0);
 
+  if (!rows.length) {
+    return <EmptyState icon={Trophy} title="No predictions yet" body="Open a live stream and answer a question in chat." action={<Button asChild><Link to="/markets">See open questions</Link></Button>} />;
+  }
   return (
     <>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={view} onValueChange={(v) => onGroup(v as View)}>
-          <PillTabsList aria-label="My predictions">
-            {VIEWS.map((g) => <PillTabsTrigger key={g.v} value={g.v}>{g.label}{g.v !== "tx" && <span className="ml-1.5 font-mono text-xs tabular opacity-70">{(g.v === "active" ? active : done).length}</span>}</PillTabsTrigger>)}
-          </PillTabsList>
-        </Tabs>
-        <button type="button" onClick={onBrowse} className="text-sm text-label hover:text-foreground">Open questions →</button>
-      </div>
-
+      <p className="mt-2 text-label">
+        {view === "active"
+          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "prediction" : "predictions"}</> : "Nothing active right now"
+          : <>Won and lost so far: <b className={cn("font-mono tabular", net > 0 ? "text-neon" : "text-foreground")}>{net >= 0 ? "+" : "−"}{fmtUSD2(Math.abs(net))}</b> USDC</>}
+      </p>
+      <Tabs value={view} onValueChange={(v) => onGroup(v as View)} className="mt-5">
+        <PillTabsList aria-label="My predictions">
+          <PillTabsTrigger value="active">Active <span className="ml-1.5 font-mono text-xs tabular opacity-70">{active.length}</span></PillTabsTrigger>
+          <PillTabsTrigger value="done">Finished <span className="ml-1.5 font-mono text-xs tabular opacity-70">{done.length}</span></PillTabsTrigger>
+        </PillTabsList>
+      </Tabs>
       <div className="mt-4">
-        {view === "tx" ? (
-          transfers.length ? (
-            <ul className="divide-y overflow-hidden rounded-xl border">
-              {transfers.map((t) => (
-                <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-4 py-3 text-sm md:grid-cols-[130px_minmax(0,1fr)_auto_110px]">
-                  <span className="hidden text-muted-foreground md:block">{when(at(t.minsAgo, t.at))}</span>
-                  <span className="min-w-0 truncate">{t.marketId && posIds.has(t.id.slice(2)) ? <Link to={`/predictions/${t.id.slice(2)}`} className="hover:underline">{t.label}</Link> : t.label}</span>
-                  <span className="hidden md:block"><TxLink hash={t.txHash} pending={t.state === "pending"} /></span>
-                  <span className={cn("text-right font-mono tabular", t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : ""}{fmtUSD2(t.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <EmptyState icon={Trophy} title="No transactions yet" />
-        ) : list.length ? (
-          <ul className="divide-y overflow-hidden rounded-xl border">
-            {list.map((r) => <PredictionRow key={r.p.id} r={r} />)}
-          </ul>
-        ) : (
-          <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} action={view === "active" ? <Button variant="outline" onClick={onBrowse}>See open questions</Button> : undefined} />
-        )}
+        {list.length
+          ? <ul className="divide-y overflow-hidden rounded-xl border">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
+          : <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} />}
       </div>
     </>
   );

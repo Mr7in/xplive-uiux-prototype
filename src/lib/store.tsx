@@ -206,6 +206,7 @@ function reduceSync(s: State, msg: SyncMsg): State {
 interface Store extends State {
   depositAddress: string;
   signIn: (email: string) => Account | null;
+  signUp: (email: string, handle: string) => Account;
   signOut: () => void;
   isFollowing: (handle: string) => boolean;
   toggleFollow: (handle: string) => void;
@@ -234,9 +235,18 @@ interface Store extends State {
 const StoreContext = React.createContext<Store | null>(null);
 const SESSION_KEY = "xplive.session";
 
+const NEW_KEY = "xplive.newAccount";
+/** An account made through sign-up in this browser. It starts empty: no balance, predictions, follows or history. */
+function readNewAccount(): Account | null {
+  try { const raw = window.localStorage.getItem(NEW_KEY); return raw ? (JSON.parse(raw) as Account) : null; } catch { return null; }
+}
+const isNew = (a: Account | null) => !!a && a.id.startsWith("u-new");
+
 function readSession(): Account | null {
   try {
     const email = window.localStorage.getItem(SESSION_KEY);
+    const fresh = readNewAccount();
+    if (fresh && fresh.email === email) return fresh;
     return accounts.find((a) => a.email === email) ?? null;
   } catch {
     return null;
@@ -244,18 +254,22 @@ function readSession(): Account | null {
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<State>(() => ({
-    user: readSession(),
-    balance: Math.round(seedTransfers.reduce((a, t) => a + (t.state === "confirmed" ? t.amount : 0), 0) * 100) / 100,
+  const [state, setState] = React.useState<State>(() => {
+    const user = readSession();
+    const fresh = isNew(user);
+    return {
+    user,
+    balance: fresh ? 0 : Math.round(seedTransfers.reduce((a, t) => a + (t.state === "confirmed" ? t.amount : 0), 0) * 100) / 100,
     markets: seedMarkets.map((m) => ({ ...m })),
-    positions: seedPositions,
+    positions: fresh ? [] : seedPositions,
     follows: seedFollows,
     wallet: null,
-    transfers: seedTransfers,
+    transfers: fresh ? [] : seedTransfers,
     payoutAddress: null,
     faucetClaimedToday: false,
     presets: seedPresets,
-  }));
+    };
+  });
 
   // Cross-tab sync of creator question actions (see SyncMsg).
   const chan = React.useRef<BroadcastChannel | null>(null);
@@ -335,11 +349,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...state,
       depositAddress: depositAddressFor(uid || "guest"),
       signIn: (email) => {
-        const acc = accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase()) ?? null;
+        const fresh = readNewAccount();
+        const acc = accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase()) ?? (fresh && fresh.email === email.trim().toLowerCase() ? fresh : null);
         if (acc) {
           try { window.localStorage.setItem(SESSION_KEY, acc.email); } catch { /* storage unavailable */ }
           setState((s) => ({ ...s, user: acc }));
         }
+        return acc;
+      },
+      // PLACEHOLDER: auth API. The mock makes an empty viewer account that lives in this browser.
+      signUp: (email, handle) => {
+        const acc: Account = { id: `u-new-${handle}`, email: email.trim().toLowerCase(), name: handle, handle, role: "viewer" };
+        try { window.localStorage.setItem(NEW_KEY, JSON.stringify(acc)); window.localStorage.setItem(SESSION_KEY, acc.email); } catch { /* storage unavailable */ }
+        setState((s) => ({ ...s, user: acc, balance: 0, positions: [], transfers: [], wallet: null, payoutAddress: null, faucetClaimedToday: false }));
         return acc;
       },
       signOut: () => {

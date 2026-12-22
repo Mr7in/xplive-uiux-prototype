@@ -459,3 +459,29 @@ One column, same on phone and monitor: the ask bar (mic, text, duration, `Go liv
 
 - These are chat events: `question.asked`, `prediction.placed`, `question.closed`, `question.resolved`, `prediction.paid`, delivered on the same realtime channel as chat messages, each carrying the question id. The client renders them from live question state, so an old entry never shows stale odds.
 - "name predicted Yes" lines are simulated here. In production decide whether to show them at all, sample them, or batch them ("24 people predicted Yes"); at 1,000+ viewers unsampled lines would flood chat.
+
+
+## Iteration 11: the viewer journey, step by step (22 Dec 2026)
+
+The control deck is approved and unchanged. This pass simplifies everything a viewer goes through.
+The viewer has three places, all in the top bar: **Streams**, **Predictions**, **My predictions**. Money is in **Wallet** (the balance chip).
+
+| Step | Where | What it is now |
+|---|---|---|
+| 1. Account creation | `components/auth.tsx` | Email, password, 18+ tick, `Create account`. Tapping Yes/No, Follow or the chat box while logged out opens this (sign-up, not log-in). A 4-segment bar shows progress. |
+| 2. Account setup | same | "Check your email", then one field: pick a username. Nothing else. Display name, avatar etc. are in Settings and optional. |
+| 3. First deposit | `AddFundsDialog` in `components/WalletDialogs.tsx` | Opens automatically as step 4 of sign-up, with `Skip for now`. Amount chips (10, 25, 50, 100, Other), pay with Apple Pay / Google Pay / Card, one button `Add €25.00`, one line with what you get and the fee. Crypto wallet, send-to-address and the testnet faucet are behind `I already have USDC`. |
+| 4. First prediction | chat card, `components/predict.tsx` | Unchanged: tap Yes or No, tap a stake, tap `Predict Yes · win 22.51`. With no balance the button is `Add funds`. |
+| 5. More predictions | `/markets` (`pages/Markets.tsx`) | "Open questions": one card per open question on any stream, same shape as the chat card. A card opens its stream. Recent results below. |
+| 6. More streams | `/browse`, home, left sidebar | Nav item `Streams`. The page opens on live streams; categories are the second tab. |
+| 7. Following my predictions | `/my-predictions` (`MyPredictionsPage`) | One sentence on top ("58.00 USDC in 7 active predictions"), then `Active` and `Finished`. A row: question, creator, one status, `Yes 5.00 → 11.53`. |
+| 8. Transactions | `/wallet` (`pages/Wallet.tsx`) | Balance, `Withdraw`, `Add funds`, a link to money in active predictions. `Pending` (only when something is on its way) then `History`, each row: when, what in plain words (Predicted, Won, Refund, Added funds), amount. A row opens the prediction or the transaction record. Payout address, limits and CSV export are small links at the bottom. |
+| 9. Predictions on the stream page | `ChannelPredictions` in `components/predict.tsx` | First tab under the video: `Open now` (the same cards, can be answered here) and `Earlier` (question, result, and your own line if you took part). Chat still shows questions and results live as they happen, but no longer replays history on load. |
+
+Notes for production:
+
+- **A new account starts empty.** `signUp` in `lib/store.tsx` creates a viewer with zero balance, no predictions, no follows and no notifications, stored in this browser only (PLACEHOLDER for the auth API).
+- **Email confirmation stays** as its own screen because production needs it. If it can be deferred until the first deposit, sign-up drops to three screens.
+- **Removed from the add-funds form:** the fee table, the EUR/USD switch (now a text link), method descriptions, the network chip and the Circle footer. The first top-up may still need an ID check; that screen is not designed here.
+- **Routes:** `/markets` is public browse; `/my-predictions` (and `/predictions`) is the personal list. `?group=done` opens Finished. The old `?view=` and `?group=tx` parameters are gone.
+- **Buttons:** on the stream page `Follow` and `Chat` are no longer lime, so Yes and No are the only coloured actions there.

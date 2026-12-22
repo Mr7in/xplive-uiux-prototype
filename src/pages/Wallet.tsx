@@ -78,59 +78,65 @@ export default function Wallet() {
   const openRows = myRows.filter((r) => groupOf(r) !== "done");
   const atStake = openRows.reduce((a, r) => a + r.p.amount, 0);
   const posIds = new Set(positions.map((p) => p.id));
-  const pendingIn = transfers.filter((t) => t.kind === "deposit" && t.state === "pending").reduce((a, t) => a + t.amount, 0);
-  const tx = transfers.filter((t) => kind === "all" || t.kind === kind || (kind === "predictions" && (t.kind === "prediction" || t.kind === "payout" || t.kind === "refund")) || (kind === "funding" && (t.kind === "deposit" || t.kind === "withdrawal" || t.kind === "faucet")));
+  const isKind = (t: (typeof transfers)[number]) => kind === "all" || (kind === "predictions" ? ["prediction", "payout", "refund"].includes(t.kind) : ["deposit", "withdrawal", "faucet"].includes(t.kind));
+  const pending = transfers.filter((t) => t.state === "pending");
+  const history = transfers.filter((t) => t.state !== "pending" && isKind(t));
+  // Plain words for what each line is. The question follows after the dot.
+  const what = (label: string) => label.replace(/^Prediction · /, "Predicted · ").replace(/^Back to you · /, "Won · ").replace(/ \(voided\)$/, "").replace(/^Top-up with (.+) via Circle$/, "Added funds · $1");
+
+  const Row = ({ t }: { t: (typeof transfers)[number] }) => {
+    const posId = t.marketId && posIds.has(t.id.slice(2)) ? t.id.slice(2) : null;
+    return (
+      <li>
+        <Link to={posId ? `/predictions/${posId}` : `/tx/${t.txHash}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-4 py-3 text-sm hover:bg-secondary/40 md:grid-cols-[120px_minmax(0,1fr)_auto]">
+          <span className="hidden text-muted-foreground md:block">{t.state === "pending" ? <span className="inline-flex items-center gap-1.5 text-warn"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Pending</span> : when(at(t.minsAgo, t.at))}</span>
+          <span className="min-w-0 truncate">{what(t.label)}{t.state === "failed" && <span className="ml-2 text-coral-soft">Failed</span>}<span className="block text-xs text-muted-foreground md:hidden">{t.state === "pending" ? "Pending" : when(at(t.minsAgo, t.at))}</span></span>
+          <span className={cn("text-right font-mono tabular", t.state === "failed" ? "text-muted-foreground line-through" : t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : "−"}{fmtUSD2(Math.abs(t.amount))}</span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
-      <PageHeader title="Wallet" description={<span className="inline-flex flex-wrap items-center gap-2">Your USDC balance, deposits, withdrawals and every transaction. <NetworkChip /></span>} actions={<Button asChild variant="ghost" size="sm"><Link to="/settings?tab=limits">Limits &amp; self-exclusion</Link></Button>} />
+    <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
+      <PageHeader title="Wallet" />
 
-      {/* Balance in one compact band, then transactions straight away (they are what people come here for). */}
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 rounded-2xl border bg-card px-5 py-4">
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <p className="text-sm text-muted-foreground">USDC balance</p>
-          <p className="mt-0.5 font-mono text-4xl font-bold tabular">{fmtUSD2(balance)} <span className="text-base text-muted-foreground">USDC</span></p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <Link to="/markets" className="underline-offset-2 hover:text-foreground hover:underline">{fmtUSDC(atStake)} in {openRows.length} open predictions</Link>{pendingIn > 0 && <> · <span className="text-warn">{fmtUSDC(pendingIn)} arriving</span></>}
-          </p>
+          <p className="font-mono text-5xl font-bold tabular">{fmtUSD2(balance)} <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
+          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "prediction" : "predictions"} →</Link>}
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => ui.open("withdraw")}><ArrowUpRight /> Withdraw</Button>
-          <Button onClick={() => ui.open("add")}><ArrowDownLeft /> Add funds</Button>
+          <Button variant="outline" size="lg" onClick={() => ui.open("withdraw")}>Withdraw</Button>
+          <Button size="lg" onClick={() => ui.open("add")}>Add funds</Button>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm">
-        {wallet ? (
-          <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-yes-fill" /> {wallet.provider} connected · <span className="font-mono">{short(wallet.address)}</span><Button variant="ghost" size="sm" onClick={disconnectWallet}>Disconnect</Button></span>
-        ) : <span className="text-muted-foreground">Add funds by card, Apple Pay, Google Pay or a crypto wallet.</span>}
-        <button type="button" aria-expanded={showPayout} onClick={() => setShowPayout(!showPayout)} className="ml-auto inline-flex items-center gap-1.5 text-label underline-offset-2 hover:text-foreground hover:underline">
-          Payout address: {payoutAddress ? <><span className="font-mono">{short(payoutAddress.address)}</span>{payoutAddress.verified ? " · verified" : " · not verified"}</> : "not set"}
-        </button>
+      {pending.length > 0 && (
+        <section className="mt-10" aria-labelledby="pend-h">
+          <h2 id="pend-h" className="mb-3 font-display text-xl font-bold">Pending</h2>
+          <ul className="divide-y overflow-hidden rounded-xl border border-warn/40">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
+        </section>
+      )}
+
+      <section className="mt-10" aria-labelledby="tx-h">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="tx-h" className="font-display text-xl font-bold">History</h2>
+          <Tabs value={kind} onValueChange={setKind}><PillTabsList>{[["all", "All"], ["funding", "Deposits and withdrawals"], ["predictions", "Predictions"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
+        </div>
+        {history.length
+          ? <ul className="divide-y overflow-hidden rounded-xl border">{history.map((t) => <Row key={t.id} t={t} />)}</ul>
+          : <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{transfers.length ? "Nothing here." : "No transactions yet. Add funds to start."}</p>}
+      </section>
+
+      {/* Rarely needed things, kept out of the way. */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+        <button type="button" aria-expanded={showPayout} onClick={() => setShowPayout(!showPayout)} className="hover:text-foreground">Payout address: {payoutAddress ? <><span className="font-mono">{short(payoutAddress.address)}</span>{payoutAddress.verified ? "" : " (not verified)"}</> : "not set"}</button>
+        {wallet && <span>{wallet.provider} connected <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={disconnectWallet}>Disconnect</button></span>}
+        <Link to="/settings?tab=limits" className="hover:text-foreground">Limits</Link>
+        <button type="button" className="hover:text-foreground" onClick={() => toast("Export started", { description: "We’ll email you a CSV." })}>Export CSV</button>
       </div>
       {showPayout && <div className="mt-3"><PayoutAddressCard /></div>}
-
-      <section className="mt-8" aria-labelledby="tx-h">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tx-h" className="font-display text-xl font-bold">Transactions</h2>
-          <Button variant="secondary" size="sm" onClick={() => toast("Export started", { description: "We’ll email you a CSV." })}><Download /> Export CSV</Button>
-        </div>
-        <Tabs value={kind} onValueChange={setKind}><PillTabsList className="mb-4">{[["all", "All"], ["funding", "Deposits & withdrawals"], ["predictions", "Predictions & winnings"], ["tip", "Tips"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
-        {tx.length ? (
-          <Table>
-            <TableHeader><TableRow><TableHead>When</TableHead><TableHead>What</TableHead><TableHead>Status</TableHead><TableHead>Transaction</TableHead><TableHead className="text-right">USDC</TableHead></TableRow></TableHeader>
-            <TableBody>{tx.map((t) => (
-              <TableRow key={t.id}>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{when(at(t.minsAgo, t.at))}</TableCell>
-                <TableCell>{t.marketId && posIds.has(t.id.slice(2)) ? <Link to={`/predictions/${t.id.slice(2)}`} className="underline-offset-2 hover:underline">{t.label}</Link> : t.label}</TableCell>
-                <TableCell>{t.state === "confirmed" ? <span className="inline-flex items-center gap-1 text-xs text-yes"><CheckCircle2 className="h-3.5 w-3.5" /> Confirmed</span> : t.state === "pending" ? <span className="inline-flex items-center gap-1 text-xs text-warn"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t.confirmations !== undefined ? `${t.confirmations} confirmations` : "Pending"}</span> : <span className="text-xs text-coral-soft">Failed</span>}</TableCell>
-                <TableCell><TxLink hash={t.txHash} pending={t.state === "pending"} /></TableCell>
-                <TableCell className={cn("text-right font-mono tabular", t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : ""}{fmtUSD2(t.amount)}</TableCell>
-              </TableRow>
-            ))}</TableBody>
-          </Table>
-        ) : <p className="rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nothing here yet.</p>}
-      </section>
     </div>
   );
 }

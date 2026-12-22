@@ -90,7 +90,7 @@ export default function PredictionDetail() {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-8 md:px-8">
-      <Link to={`/markets?group=${group}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My predictions</Link>
+      <Link to={`/my-predictions?group=${group === "done" ? "done" : "active"}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My predictions</Link>
 
       <div className="mt-4 flex items-start gap-3">
         {s && <ChannelAvatar s={s} size={44} ring={false} className="shrink-0" />}

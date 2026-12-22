@@ -39,7 +39,7 @@ export default function Category() {
         <div className="relative flex flex-col gap-6 px-4 pb-6 pt-16 sm:flex-row sm:items-end md:px-8 md:pt-28">
           <div className="w-36 shrink-0 overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 sm:w-44"><div className="aspect-[3/4]"><BoxArt c={c} /></div></div>
           <div className="min-w-0 flex-1">
-            <Link to="/browse" className="text-sm text-label hover:text-foreground">Categories / {c.group}</Link>
+            <Link to="/browse?tab=categories" className="text-sm text-label hover:text-foreground">Categories / {c.group}</Link>
             <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight md:text-5xl">{c.name}</h1>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-label">
               <span><span className="font-mono font-bold text-foreground">{compact(st.viewers)}</span> watching</span>

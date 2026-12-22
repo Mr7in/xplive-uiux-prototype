@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "react-router-dom";
 import { yesPct, type Side } from "@/data/markets";
-import { closedAt, stageOf, type Stage } from "@/lib/ledger";
+import { stageOf, type Stage } from "@/lib/ledger";
 import { MyLine, QuestionCard } from "@/components/predict";
 import { QuestionRow } from "@/components/deck";
 import { estimateBack, positionOutcome } from "@/components/trust";
@@ -70,14 +70,13 @@ function useChat(handle: string, live: boolean, creatorName: string) {
     const add: ChatEv[] = [];
     const ev = (kind: ChatEv["ev"], marketId: string, posId?: string) => add.push({ id: nid(), ev: kind, marketId, posId });
     if (seededFor.current !== handle) {
-      // First load: the last two results, anything waiting on you, then the open questions at the bottom.
+      // First load: only what is open right now (for the creator, also any result still to post).
+      // Earlier questions and your own predictions are in the Predictions tab under the video.
       seededFor.current = handle;
       seen.current = new Map(list.map((m) => [m.id, stageOf(m)]));
       seenPos.current = new Set(myPos.map((p) => p.id));
-      const at = (...st: Stage[]) => list.filter((m) => st.includes(stageOf(m)));
-      at("challenge", "paid", "void", "held").sort((x, y) => closedAt(x) - closedAt(y)).slice(-2).forEach((m) => ev("result", m.id));
-      at("result").forEach((m) => { const p = myPos.find((x) => x.marketId === m.id); if (owner) ev("closed", m.id); else if (p) ev("mine", m.id, p.id); });
-      at("open").sort((x, y) => (y.secondsLeft ?? 0) - (x.secondsLeft ?? 0)).forEach((m) => { const p = myPos.find((x) => x.marketId === m.id); if (p && !owner) ev("mine", m.id, p.id); else ev("q", m.id); });
+      if (owner) list.filter((m) => stageOf(m) === "result").forEach((m) => ev("closed", m.id));
+      list.filter((m) => m.status === "open").sort((x, y) => (y.secondsLeft ?? 0) - (x.secondsLeft ?? 0)).forEach((m) => ev("q", m.id));
     } else {
       for (const m of list) {
         const prev = seen.current.get(m.id), st = stageOf(m);
@@ -239,7 +238,7 @@ export function StreamChat({ handle, live, creatorName, pinned, className }: { h
             </div>
           </PopoverContent>
         </Popover>
-        <Button type="submit" variant={user?.channel === handle ? "secondary" : "default"} disabled={!text.trim()}>Chat</Button>
+        <Button type="submit" variant="secondary" disabled={!text.trim()}>Chat</Button>
       </form>
     </section>
   );

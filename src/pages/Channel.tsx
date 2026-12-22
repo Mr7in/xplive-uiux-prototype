@@ -11,6 +11,7 @@ import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
 import { StreamChat } from "@/components/StreamChat";
 import { AskBar } from "@/components/deck";
+import { ChannelPredictions } from "@/components/predict";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -168,7 +169,7 @@ export default function Channel() {
           <Button asChild variant="outline"><Link to={`/control/${s.handle}`}>Control deck</Link></Button>
         ) : (
           <>
-            <Button variant={following ? "outline" : "default"} className={cn("max-md:h-9", following ? "max-md:w-9 max-md:px-0" : "max-md:px-3")} aria-label={following ? `Unfollow ${s.name}` : `Follow ${s.name}`} aria-pressed={following}
+            <Button variant={following ? "outline" : "secondary"} className={cn("max-md:h-9", following ? "max-md:w-9 max-md:px-0" : "max-md:px-3")} aria-label={following ? `Unfollow ${s.name}` : `Follow ${s.name}`} aria-pressed={following}
               onClick={() => guard(() => { toggleFollow(s.handle); toast(following ? `Unfollowed ${s.name}` : `Following ${s.name}`); })}>
               {following ? <><Heart fill="currentColor" /> <span className="hidden md:inline">Following</span></> : <><Heart /> Follow</>}
             </Button>
@@ -189,13 +190,15 @@ export default function Channel() {
   );
 
   const lower = (
-    <Tabs defaultValue="about">
+    <Tabs defaultValue={runs ? "predictions" : "about"}>
       <TabsList>
+        {runs && <TabsTrigger value="predictions">Predictions</TabsTrigger>}
         <TabsTrigger value="about">About</TabsTrigger>
         <TabsTrigger value="schedule">Schedule</TabsTrigger>
         <TabsTrigger value="videos">Past streams</TabsTrigger>
         <TabsTrigger value="clips">Clips</TabsTrigger>
       </TabsList>
+      {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} /></TabsContent>}
       <TabsContent value="about">
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-xl border bg-card p-5 md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
