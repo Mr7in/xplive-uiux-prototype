@@ -106,48 +106,31 @@ export default function PredictionDetail() {
           <div>
             <p className={cn("font-display text-xl font-bold", o.key === "won" && "text-neon", o.key === "held" && "text-warn")}>{headline}</p>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-label">{whereIsMyMoney(row)}</p>
-            {o.key === "challenge" && <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-secondary px-3 py-1.5 text-sm">Final at <span className="font-mono font-bold tabular">{clock(disputeUntil)}</span><span className="text-muted-foreground">· {span(disputeUntil - Date.now())} left</span></p>}
           </div>
-          <dl className="grid min-w-[220px] grid-cols-1 gap-y-3 text-sm">
-            <Fig k="Your pick"><SideText side={p.side} /></Fig>
-            <Fig k="Stake" mono>{fmtUSDC(p.amount)}</Fig>
-            {o.key === "open" || o.key === "awaiting" ? <Fig k={o.key === "open" ? "Estimated back" : "Back if right"} mono>{fmtUSDC(o.back)}</Fig>
-              : o.key === "challenge" ? <Fig k={o.back ? "Back if the result stands" : "Back to you"} mono>{o.back ? <span className="text-neon">{fmtUSDC(o.back)}</span> : "0.00 USDC"}</Fig>
-              : o.key === "won" ? <Fig k="Back to you" mono><span className="text-neon">{fmtUSDC(o.back)}</span></Fig>
-              : o.key === "refunded" ? <Fig k="Refunded" mono>{fmtUSDC(p.amount)}</Fig>
-              : o.key === "lost" ? <Fig k="Back to you" mono>0.00 USDC</Fig>
-              : o.key === "held" ? <Fig k="Back if the result stands" mono>{fmtUSDC(ifRight)}</Fig> : null}
-            {(o.key === "won" || o.key === "lost") && <Fig k="Profit" mono><span className={o.key === "won" ? "text-neon" : "text-muted-foreground"}>{o.key === "won" ? `+${fmtUSD2(o.back - p.amount)}` : `−${fmtUSD2(p.amount)}`}</span></Fig>}
-          </dl>
+          <p className="self-center whitespace-nowrap text-right font-mono text-lg tabular">
+            <SideText side={p.side} /> {fmtUSD2(p.amount)}
+            {o.key === "lost" || (o.key === "challenge" && !o.back) ? null : <> <span className="text-muted-foreground">→</span> <b className={cn((o.key === "won" || o.key === "challenge") && "text-neon")}>{fmtUSD2(o.key === "refunded" ? p.amount : o.key === "held" ? ifRight : o.back)}</b></>}
+            <span className="ml-1.5 font-sans text-xs text-muted-foreground">USDC</span>
+          </p>
         </CardContent>
       </Card>
 
       <section className="mt-8">
-        <h2 className="font-display text-lg font-bold">What happened</h2>
-        <ol className="mt-4">
+        <ol>
           {steps.map((step, i) => <TimelineStep key={i} step={step} last={i === steps.length - 1} />)}
         </ol>
       </section>
 
       {(m.status === "settled" || m.status === "voided") && (
-        <section className="mt-8">
-          <h2 className="font-display text-lg font-bold">How it was settled</h2>
+        <details className="mt-8 border-t pt-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-label hover:text-foreground">Result details</summary>
           <ResolutionBlock m={m} className="mt-3" />
-        </section>
+        </details>
       )}
 
-      {canDispute && (
-        <section className="mt-8 rounded-xl border p-4 text-sm">
-          <h2 className="font-display text-base font-bold">Think the result is wrong?</h2>
-          <p className="mt-1 text-muted-foreground">You can challenge it until <span className="tabular text-foreground">{clock(disputeUntil)}</span>. An admin reviews the stream recording and payouts wait until they decide.</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => setDisputing(true)}>Challenge this result</Button>
-        </section>
-      )}
-
-      <div className="mt-8 flex flex-wrap gap-2 border-t pt-6">
-        <Button asChild variant="outline"><Link to={`/${m.handle}`}>Go to {creator}'s channel</Link></Button>
-        <Button asChild variant="ghost"><Link to="/wallet">Wallet</Link></Button>
-        <Button asChild variant="ghost"><Link to="/how-it-works">How payouts work</Link></Button>
+      <div className="mt-6 flex flex-wrap items-center gap-2 border-t pt-6">
+        <Button asChild variant="outline"><Link to={`/${m.handle}`}>{creator}'s channel</Link></Button>
+        {canDispute && <Button variant="ghost" className="text-label" onClick={() => setDisputing(true)}>Challenge this result</Button>}
       </div>
 
       <Dialog open={disputing} onOpenChange={setDisputing}>
@@ -183,7 +166,7 @@ function TimelineStep({ step, last }: { step: Step; last: boolean }) {
   const d = DOT[step.state];
   const Icon = d.icon;
   return (
-    <li className="relative flex gap-4 pb-6 last:pb-0">
+    <li className="relative flex gap-4 pb-5 last:pb-0">
       {!last && <span className={cn("absolute left-[13px] top-8 h-[calc(100%-2rem)] w-px", step.state === "done" ? "bg-border" : "border-l border-dashed border-border")} aria-hidden />}
       <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full border", d.cls)}>
         <Icon className={cn("h-3.5 w-3.5", step.state === "now" && "animate-spin")} />
@@ -197,7 +180,7 @@ function TimelineStep({ step, last }: { step: Step; last: boolean }) {
           </p>
           {step.time && <p className="text-xs text-muted-foreground">{step.time}</p>}
         </div>
-        {step.body && <div className="mt-0.5 text-sm text-muted-foreground">{step.body}</div>}
+        {step.body && step.state !== "done" && step.state !== "next" && <div className="mt-0.5 text-sm text-muted-foreground">{step.body}</div>}
         {step.tx && <div className="mt-1 text-sm">{step.tx}</div>}
       </div>
     </li>

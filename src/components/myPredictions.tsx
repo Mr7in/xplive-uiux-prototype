@@ -134,10 +134,10 @@ export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | nul
     <>
       {/* Where your money is: one strip, four places. PLACEHOLDER: wallet balance + position aggregates from the API. */}
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4">
-        <Cell k="In your wallet" v={fmtUSD2(balance)} sub={<Link to="/wallet" className="underline underline-offset-2 hover:text-foreground">Add funds or withdraw</Link>} />
-        <Cell k="In open questions" v={fmtUSD2(inPlay)} sub={`${active.length} open · answers still open`} />
-        <Cell k="Locked until the result is final" v={fmtUSD2(locked)} sub={`${waiting.length} waiting`} />
-        <Cell k="Net from finished" v={`${net >= 0 ? "+" : "−"}${fmtUSD2(Math.abs(net))}`} neon={net > 0} sub={`${won.length} won · ${settled.length - won.length} lost`} />
+        <Cell k="Wallet" v={fmtUSD2(balance)} />
+        <Cell k="In open questions" v={fmtUSD2(inPlay)} />
+        <Cell k="Waiting for payout" v={fmtUSD2(locked)} />
+        <Cell k="Won and lost" v={`${net >= 0 ? "+" : "−"}${fmtUSD2(Math.abs(net))}`} neon={net > 0} />
       </dl>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -154,10 +154,6 @@ export function MyPredictions({ group, onGroup, onBrowse }: { group: Group | nul
           </div>
         )}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {current === "active" ? "Answers are still open. Your estimated return moves until the question closes." : current === "waiting" ? "Answers have closed and your return is locked. Your money moves 30 minutes after the result is posted, when the challenge period ends." : "Your money has moved: paid, refunded or lost."}
-      </p>
-
       <div className="mt-4">
         {list.length ? (
           <ul className="divide-y overflow-hidden rounded-xl border">
@@ -181,33 +177,47 @@ function Cell({ k, v, sub, neon }: { k: string; v: string; sub?: React.ReactNode
   );
 }
 
+/** One short status for a row. The stage tabs already say which group it is in. */
+function shortStatus({ p, m, o }: Row): { label: string; tone?: "neon" | "warn" | "muted" } {
+  if (p.tx === "submitting" || p.tx === "recorded") return { label: "Confirming" };
+  switch (o.key) {
+    case "failed": return { label: "Not placed", tone: "muted" };
+    case "open": return { label: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
+    case "awaiting": return { label: "Waiting for result" };
+    case "challenge": return m.outcome === p.side ? { label: `Winning · final ${clock(challengeEnds(m))}`, tone: "neon" } : { label: `Losing · final ${clock(challengeEnds(m))}`, tone: "muted" };
+    case "held": return { label: "Under review", tone: "warn" };
+    case "won": return { label: "Won", tone: "neon" };
+    case "lost": return { label: "Lost", tone: "muted" };
+    default: return { label: "Refunded" };
+  }
+}
+
 function PredictionRow({ r }: { r: Row }) {
-  const { p, m } = r;
+  const { p, m, o } = r;
   const s = streamerByHandle(m.handle);
-  const st = statusText(r);
+  const st = shortStatus(r);
   const pending = p.tx === "submitting" || p.tx === "recorded";
+  const losing = o.key === "lost" || (o.key === "challenge" && m.outcome !== p.side);
   return (
     <li>
-      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_260px_130px_20px]">
+      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-4 py-3.5 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_190px_150px]">
         <span className="flex min-w-0 items-center gap-3">
-          {s && <ChannelAvatar s={s} size={36} ring={false} className="shrink-0" />}
+          {s && <ChannelAvatar s={s} size={32} ring={false} className="shrink-0" />}
           <span className="min-w-0">
-            <span className="block font-semibold leading-snug">{m.question}</span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><SideChip side={p.side} className="px-1.5 py-0 text-[11px]" /><span className="font-mono tabular">{fmtUSD2(p.amount)} USDC</span></span>
-              <span>{s?.name} · {when(at(p.placedMinsAgo, p.placedAt))}</span>
-            </span>
+            <span className="block truncate font-semibold leading-snug">{m.question}</span>
+            <span className="block text-xs text-muted-foreground">{s?.name}</span>
           </span>
         </span>
-        <span className="col-start-1 row-start-2 min-w-0 pl-12 text-sm md:col-start-auto md:row-start-auto md:pl-0">
-          <span className={cn("flex items-center gap-1.5 font-semibold", st.tone === "neon" && "text-neon", st.tone === "warn" && "text-warn", st.tone === "muted" && "text-muted-foreground")}>
-            {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.label}
-          </span>
-          <span className="block text-xs text-muted-foreground">{st.sub}</span>
-          {p.tx !== "failed" && <StageBar m={m} className="mt-1.5 max-w-[180px]" />}
+        <span className={cn("col-start-1 row-start-2 flex items-center gap-1.5 pl-11 text-sm md:col-start-auto md:row-start-auto md:pl-0", st.tone === "neon" ? "font-semibold text-neon" : st.tone === "warn" ? "text-warn" : st.tone === "muted" ? "text-muted-foreground" : "text-label")}>
+          {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.label}
         </span>
-        <span className="row-span-2 md:row-span-1"><MoneyCell {...r} /></span>
-        <ChevronRight className="hidden h-4 w-4 text-muted-foreground md:block" aria-hidden />
+        <span className="row-span-2 text-right font-mono text-sm tabular md:row-span-1">
+          {o.key === "failed" ? <span className="text-muted-foreground">–</span>
+            : o.key === "won" ? <b className="text-base text-neon">+{fmtUSD2(o.back - p.amount)}</b>
+            : losing ? <span className="text-muted-foreground">−{fmtUSD2(p.amount)}</span>
+            : o.key === "refunded" ? <span>{fmtUSD2(p.amount)}</span>
+            : <><span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span> {fmtUSD2(p.amount)} <span className="text-muted-foreground">→</span> <b>{fmtUSD2(o.back)}</b></>}
+        </span>
       </Link>
     </li>
   );

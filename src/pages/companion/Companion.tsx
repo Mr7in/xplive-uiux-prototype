@@ -14,7 +14,7 @@ import { accounts, useStore } from "@/lib/store";
 import { streamerByHandle, type Streamer } from "@/data/streamers";
 import { ChannelAvatar, LiveBadge } from "@/components/xp";
 import { LogoMark } from "@/components/brand/Logo";
-import { DeckBoard, DeckClock, NowStrip, useDeck } from "@/components/deck";
+import { DeckBoard, DeckClock, useDeck } from "@/components/deck";
 import { StreamChat } from "@/components/StreamChat";
 import { useMedia } from "@/lib/useMedia";
 import { Button } from "@/components/ui/button";
@@ -129,10 +129,6 @@ function Deck({ s }: { s: Streamer }) {
         <Button variant="ghost" size="icon-sm" aria-label="Log out" onClick={() => { signOut(); toast("Logged out of the control deck"); }}><LogOut /></Button>
       </header>
 
-      <div className="sticky top-0 z-20 border-b bg-background px-4 py-2.5">
-        <NowStrip handle={s.handle} />
-      </div>
-
       {!wide && (
         <div className="flex gap-1 px-4 pt-3" role="tablist" aria-label="Deck view">
           {(["questions", "chat"] as const).map((v) => (
@@ -141,9 +137,9 @@ function Deck({ s }: { s: Streamer }) {
         </div>
       )}
 
-      <main className={cn("px-4 py-4", wide && "grid grid-cols-[minmax(0,1fr)_340px] gap-5")}>
+      <main className={cn("px-4 py-5 md:px-6", wide && "grid grid-cols-[minmax(0,1fr)_340px] gap-5")}>
         {(wide || view === "questions") && <DeckBoard handle={s.handle} rail={!lanes} />}
-        {(wide || view === "chat") && <aside aria-label="Chat" className={cn(wide ? "sticky top-[84px] h-[calc(100dvh-170px)] self-start" : "h-[calc(100dvh-190px)]")}>{chat}</aside>}
+        {(wide || view === "chat") && <aside aria-label="Chat" className={cn(wide ? "sticky top-5 h-[calc(100dvh-100px)] self-start" : "h-[calc(100dvh-190px)]")}>{chat}</aside>}
       </main>
     </div>
   );

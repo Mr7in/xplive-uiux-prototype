@@ -8,7 +8,7 @@ import { streamerByHandle } from "@/data/streamers";
 import { categoryBySlug, categories } from "@/data/categories";
 import { studioActivity, studioRedemptions } from "@/data/studio";
 import { chatLines, chatUsers } from "@/data/viewer";
-import { AskBox, NowStrip, OpenCard } from "@/components/deck";
+import { AskBox, OpenCard } from "@/components/deck";
 import { ResultTask } from "@/components/creatorTasks";
 import { CompanionPromo } from "./Companion";
 import { LivePlayer } from "@/components/LivePlayer";
@@ -112,7 +112,6 @@ export default function StudioDashboard() {
           </div>
         </div>
         <div className="space-y-5">
-          <NowStrip handle={s.handle} />
           <CompanionPromo />
           {awaiting.map((m) => <ResultTask key={m.id} m={m} compact />)}
           {openNow.map((m) => <OpenCard key={m.id} m={m} />)}

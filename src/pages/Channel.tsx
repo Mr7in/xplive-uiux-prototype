@@ -23,7 +23,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Textarea } from "@/components/ui/textarea";
 import { cn, compact, fmt, fmtUSDC, timeLeft } from "@/lib/utils";
 import { closedAt, when } from "@/lib/ledger";
-import { TrackRecordLine } from "@/components/trust";
 import NotFound from "./NotFound";
 
 function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnType<typeof streamerByHandle>>; theatre: boolean; onTheatre: () => void; className?: string }) {
@@ -185,10 +184,7 @@ function Rail({ s }: { s: Streamer }) {
       </TabsContent>
       <TabsContent value="questions" className="pt-0">
         {owner ? (
-          <div className="space-y-4">
-            <DeckBoard handle={s.handle} rail />
-            <Link to={`/control/${s.handle}`} className="block text-center text-sm text-label underline-offset-2 hover:text-foreground hover:underline">Open the control deck on your phone or second screen</Link>
-          </div>
+          <DeckBoard handle={s.handle} rail />
         ) : <QuestionTimeline s={s} empty={<NoQuestion s={s} />} />}
       </TabsContent>
     </Tabs>
@@ -226,7 +222,6 @@ export default function Channel() {
           {s.live && <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-live" /> <span className="font-mono tabular">{fmt(s.viewers)}</span> watching</span>}
           <span className="hidden md:inline">{compact(s.followers)} followers</span>
         </p>
-        {runs && <TrackRecordLine handle={s.handle} className="mt-1.5 hidden text-xs md:block" />}
       </div>
       <div className="flex shrink-0 gap-1.5 md:gap-2">
         {isOwner ? (

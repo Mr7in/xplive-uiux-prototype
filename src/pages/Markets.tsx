@@ -49,7 +49,7 @@ export default function Markets() {
   const st = ledgerStats(markets);
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
-      <PageHeader title="Predictions" description={view === "questions" ? "The questions you asked on your stream: what needs your result now, what's running and what's done." : view === "mine" ? "Your picks, what happened to them and where your money is." : "Every open question, and every result: who settled it, the AI check and when winners were paid."} />
+      <PageHeader title="Predictions" />
       {user && (
         <Tabs value={view} onValueChange={(v) => setParams({ view: v })} className="mt-6">
           <TabsList>

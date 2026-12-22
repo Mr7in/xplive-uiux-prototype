@@ -370,3 +370,19 @@ Settings > Notifications has two creator switches: "Email me when a result is ne
 | Default emotes | `EMOTES` in `components/StreamChat.tsx` | Global and channel emotes |
 | Sign-up steps | `components/auth.tsx` | Auth API, verification email, profile |
 | Result reminder switches | `pages/Settings.tsx` | Notification preferences |
+
+
+## Iteration 8: declutter (22 Dec 2026)
+
+Feedback on iteration 7: too much on screen, the same fact written twice, no air, nothing stands out at a glance.
+Rule for this pass and for anything added later: **each fact is on screen once, each screen has one loud thing, and states are shown by position and a short status, not explained in sentences.**
+
+What changed (structure and flows from iteration 7 are unchanged):
+
+- **Control deck** (`components/deck.tsx`, `/control/:handle`): the "what to do now" strip is gone. A result that is needed is a full-width card on top of the board with Yes / No on it, and it is the only highlighted thing; while it shows, the Ask button is secondary. Ask box: input, one row of durations, Ask. Saved questions are folded. Open cards: question, clock, split, people in, two buttons. Posted results are one line each (`Yes · final 13:10`); finished ones are folded under "Finished".
+- **Viewer rail** (`components/QuestionTimeline.tsx`): three groups, Open, Waiting, Finished (folded). No spine, dots, hints or progress bars in rows. A row is the question plus one status on the right (`Result by 13:53`, `Yes · final 13:17`); the viewer's own prediction is the only second line (`You: Yes 5.00 → 11.53`). The four-step bar and resolution details open on tap.
+- **Ticket** (`components/PredictPanel.tsx`): side, stake chips (custom amount behind "Other"), one line "If No wins, you get X", one button. The nine-row summary, pool breakdown, trust paragraph and network line are removed.
+- **My predictions** (`components/myPredictions.tsx`): four figures without sublines; a row is question, creator, one status, one money figure.
+- Track-record line removed from the channel header and the rail (the `TrackRecordGrid` component is kept but not shown anywhere now). Footer legal text is one line.
+
+Removed copy still matters for production in two places: the rule that an unanswered question is refunded after 60 minutes, and the 30-minute challenge period. Both now live on How it works and on the prediction page, not on every card.

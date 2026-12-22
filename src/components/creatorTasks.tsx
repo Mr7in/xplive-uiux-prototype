@@ -72,7 +72,9 @@ export function ResultTask({ m, className }: { m: Market; compact?: boolean; cla
 export function CreatorTaskBanner({ inset = false }: { inset?: boolean }) {
   const { todo } = useCreatorTasks();
   const now = useNow();
-  if (!todo.length || typeof window !== "undefined" && /\/control\/|\/studio\/predictions/.test(window.location.hash)) return null;
+  // Hidden wherever the result card itself is on screen (deck, Studio, the creator's own channel), so it is never said twice.
+  const hash = typeof window !== "undefined" ? window.location.hash.replace(/\?.*$/, "") : "";
+  if (!todo.length || /\/control\/|\/studio\/predictions/.test(hash) || hash === "#/studio" || todo.some((t) => hash === `#/${t.handle}`)) return null;
   const m = todo[0];
   const left = Math.max(0, Math.round((resultDeadline(m) - now) / 1000));
   return (
