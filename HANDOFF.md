@@ -489,3 +489,8 @@ Notes for production:
 ### Iteration 11.1: stream page on phone and tablet
 
 Below 1280px the order is: stream, channel header, **open questions**, chat, then the tabs. `OpenQuestionsStrip` (`components/predict.tsx`) shows the open questions as the same cards; one fills the width, several scroll sideways with unanswered ones first. Because the cards are right there, chat on these widths only mentions a question as text (`plainQuestions` on `StreamChat`) and the Predictions tab shows only "Earlier". Desktop is unchanged. The creator's own channel page is unchanged too.
+
+### Iteration 12: repeat predictions and the home hero
+
+- **Predict more than once.** While a question is open its card keeps the Yes / No buttons after you have predicted, so you can add to it or take the other side. Each prediction is its own position: its own line on the card (`Yes 5.00 → 11.26`), its own "You predicted" line in chat, its own row in My predictions and in the wallet. In chat the card stays live until the question closes. Production: confirm whether opposite-side predictions by the same account are allowed, and whether there is a per-question cap.
+- **Home hero** (`Hero` in `pages/Home.tsx`): one featured live stream in the centre with the previous and next ones peeking at the sides (click a side card or the arrows to rotate), like Twitch's home. The panel beside the player shows the channel, category, title and the stream's open question, which can be answered right there. On phones it is the player, the channel row with arrows, and the question card. The chat that used to sit beside the home player is gone. PLACEHOLDER: `GET /featured`.

@@ -126,11 +126,12 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
   switch (e.ev) {
     case "q":
       if (owner && st === "open") return <QuestionRow m={m} className="!rounded-xl !px-3" />;
-      if (!owner && st === "open" && !mine.length && !plain) {
+      // Stays a live card while the question is open, so a viewer can predict again from chat.
+      if (!owner && st === "open" && !plain) {
         return (
           <div className="rounded-xl border bg-background p-3">
             <p className="mb-1 text-xs text-muted-foreground">{creatorName} asks</p>
-            <QuestionCard m={m} />
+            <QuestionCard m={m} showMine={false} />
           </div>
         );
       }
@@ -153,7 +154,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
         <div className={box}>
           {about("Result")}
           {st === "void" || !m.outcome ? <span className="text-muted-foreground">Cancelled. Everyone is refunded.</span>
-            : mine.length && !owner ? <MyLine m={m} p={mine[0]} />
+            : mine.length && !owner ? mine.map((p) => <MyLine key={p.id} m={m} p={p} />)
             : <span><b className={tone(m.outcome)}>{yn(m.outcome)}</b> won</span>}
         </div>
       );

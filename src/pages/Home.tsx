@@ -9,67 +9,83 @@ import { pool, yesPct, type Market } from "@/data/markets";
 import { paidOut, winners } from "@/lib/ledger";
 import { LiveGrid } from "@/components/LiveGrid";
 import { LivePlayer } from "@/components/LivePlayer";
-import { StreamChat } from "@/components/StreamChat";
+import { QuestionCard } from "@/components/predict";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMedia } from "@/lib/useMedia";
-import { CategoryCard, ChannelAvatar, LiveBadge, MarketCard, MarketStatus, SectionHeader, SplitBar, StreamCard, ViewerCount, Verified, categoryStats } from "@/components/xp";
+import { CategoryCard, ChannelAvatar, LiveBadge, MarketCard, MarketStatus, SectionHeader, StreamCard, StreamThumb, ViewerCount, Verified, categoryStats } from "@/components/xp";
 import { Button } from "@/components/ui/button";
 import { cn, compact, compactUSDC, fmt, fmtUSDC, timeLeft } from "@/lib/utils";
 
+/**
+ * Hero (iteration 12): one featured live stream, front and centre, with the next and previous ones
+ * peeking at the sides, the way Twitch's home does it. The panel beside the player says who it is
+ * and carries the stream's open question, so a visitor can predict from the home page.
+ * PLACEHOLDER: GET /featured (editorial or ranked list of live channels).
+ */
 function Hero() {
   const { markets } = useStore();
   const featured = React.useMemo(
-    () => streamers.filter((s) => s.live && markets.some((m) => m.handle === s.handle && m.status === "open" && (m.secondsLeft ?? 0) > 240)).sort((a, b) => b.viewers - a.viewers).slice(0, 5),
+    () => {
+      const live = streamers.filter((s) => s.live).sort((a, b) => b.viewers - a.viewers);
+      const asking = live.filter((s) => markets.some((m) => m.handle === s.handle && m.status === "open" && (m.secondsLeft ?? 0) > 240));
+      return [...asking, ...live.filter((s) => !asking.includes(s))].slice(0, 5);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
   const [i, setI] = React.useState(0);
-  const s = featured[i];
-  const m = markets.find((x) => x.handle === s.handle && x.status === "open") ?? markets.find((x) => x.handle === s.handle)!;
-  const open = m.status === "open";
+  const n = featured.length;
+  const at = (d: number) => featured[(i + d + n) % n];
+  const go = (d: number) => setI((v) => (v + d + n) % n);
+  const s = at(0);
+  const m = markets.filter((x) => x.handle === s.handle && x.status === "open").sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0))[0];
   const cat = categoryBySlug(s.category)!;
-  const go = (d: number) => setI((v) => (v + d + featured.length) % featured.length);
+  const Side = ({ d }: { d: -1 | 1 }) => (
+    <button type="button" onClick={() => go(d)} aria-label={`${d < 0 ? "Previous" : "Next"}: ${at(d).name}`}
+      className={cn("absolute top-1/2 z-0 hidden w-[30%] -translate-y-1/2 overflow-hidden rounded-xl opacity-45 transition-opacity hover:opacity-80 lg:block", d < 0 ? "left-0" : "right-0")}>
+      <StreamThumb s={at(d)} className="rounded-none" />
+    </button>
+  );
+  const arrow = "grid h-10 w-10 place-items-center rounded-full border bg-background text-foreground hover:bg-secondary";
   return (
-    <section aria-labelledby="hero-title" className="grid gap-4">
-      {/* Phones: no heading or description, the stream is the first thing on screen (heading stays for screen readers). */}
-      <div className="max-md:sr-only">
-        <h1 id="hero-title" className="font-display text-2xl font-extrabold">Live streams</h1>
-        <p className="mt-1 hidden text-label md:block">Watch creators live, chat along and predict what happens next.</p>
-      </div>
+    <section aria-labelledby="hero-title" className="relative -mx-4 md:mx-0">
+      <h1 id="hero-title" className="sr-only">Featured live stream</h1>
+      {n > 1 && <><Side d={-1} /><Side d={1} /></>}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="relative -mx-4 overflow-hidden border-b bg-black md:mx-0 md:rounded-2xl md:border">
-          <Link to={`/${s.handle}`} className="block" aria-label={`Watch ${s.name}`}>
-            <LivePlayer key={s.handle} s={s} className="rounded-none">
-              <span className="absolute left-3 top-3 flex gap-2 md:left-4 md:top-4"><LiveBadge /><span className="rounded-md bg-black/80 px-2 py-0.5 text-white"><ViewerCount n={s.viewers} className="text-xs" /></span></span>
-            </LivePlayer>
-          </Link>
-          <div className="flex items-center gap-3 border-t bg-card px-4 py-3">
-            <ChannelAvatar s={s} size={40} />
-            <div className="min-w-0 flex-1">
-              <Link to={`/${s.handle}`} className="block truncate font-semibold hover:underline">{s.title}</Link>
-              <p className="truncate text-sm text-label">{s.name} {s.verified && <Verified />} · {cat.name}</p>
-            </div>
-            <div className="flex shrink-0 gap-1.5">
-              <Button size="icon-sm" variant="outline" onClick={() => go(-1)} aria-label="Previous featured channel"><ChevronLeft /></Button>
-              <Button size="icon-sm" variant="outline" onClick={() => go(1)} aria-label="Next featured channel"><ChevronRight /></Button>
-            </div>
-          </div>
-          {/* Below xl there is no side rail: the open question is a single quiet line under the stream. */}
-          {open && (
-            <Link to={`/${s.handle}`} className="flex items-center gap-2.5 border-t bg-card px-4 py-2.5 text-sm hover:bg-surface xl:hidden">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-live" aria-hidden />
-              <span className="min-w-0 flex-1 truncate"><span className="text-label">Question open · </span>{m.question}</span>
-              <span className="shrink-0 font-mono text-xs tabular text-label">{timeLeft(m.secondsLeft ?? 0)}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-label" />
+      <div className="relative z-10 mx-auto grid overflow-hidden border-y bg-card md:rounded-2xl md:border lg:w-[76%] lg:grid-cols-[minmax(0,1fr)_300px]">
+        <Link to={`/${s.handle}`} className="block self-center bg-black" aria-label={`Watch ${s.name}`}>
+          <LivePlayer key={s.handle} s={s} className="rounded-none">
+            <span className="absolute left-3 top-3 flex gap-2"><LiveBadge /><span className="rounded-md bg-black/80 px-2 py-0.5 text-white"><ViewerCount n={s.viewers} className="text-xs" /></span></span>
+          </LivePlayer>
+        </Link>
+        <div className="flex min-w-0 flex-col gap-3 p-4">
+          <div className="flex items-center gap-3">
+            <Link to={`/${s.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
+              <ChannelAvatar s={s} size={40} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 truncate font-semibold">{s.name} {s.verified && <Verified />}</span>
+                <span className="block truncate text-sm text-label">{cat.name}</span>
+              </span>
             </Link>
-          )}
-        </div>
-
-        <div className="relative hidden xl:block">
-          <StreamChat key={s.handle} handle={s.handle} live={s.live} creatorName={s.name} className="absolute inset-0" />
+            {/* Phones and tablets have no side cards, so the arrows live here. */}
+            {n > 1 && (
+              <span className="flex shrink-0 gap-1.5 lg:hidden">
+                <Button size="icon-sm" variant="outline" onClick={() => go(-1)} aria-label="Previous featured stream"><ChevronLeft /></Button>
+                <Button size="icon-sm" variant="outline" onClick={() => go(1)} aria-label="Next featured stream"><ChevronRight /></Button>
+              </span>
+            )}
+          </div>
+          <p className="line-clamp-2 text-sm text-label max-lg:hidden">{s.title}</p>
+          {m && <QuestionCard key={m.id} m={m} className="rounded-xl border bg-background p-3 lg:mt-auto" />}
         </div>
       </div>
+
+      {n > 1 && (
+        <>
+          <button type="button" onClick={() => go(-1)} aria-label="Previous featured stream" className={cn(arrow, "absolute left-2 top-1/2 z-20 hidden -translate-y-1/2 lg:grid")}><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" onClick={() => go(1)} aria-label="Next featured stream" className={cn(arrow, "absolute right-2 top-1/2 z-20 hidden -translate-y-1/2 lg:grid")}><ChevronRight className="h-5 w-5" /></button>
+        </>
+      )}
     </section>
   );
 }

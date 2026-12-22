@@ -48,7 +48,8 @@ export function MyLine({ m, p, className }: { m: Market; p: Position; className?
 }
 
 /** One question. Open: pick a side, pick a stake, confirm. After that: your line. */
-export function QuestionCard({ m, className }: { m: Market; className?: string }) {
+/** A viewer can predict on the same question as often as they like, on either side, while it is open. `showMine={false}` leaves their earlier predictions out (chat lists those as their own lines). */
+export function QuestionCard({ m, className, showMine = true }: { m: Market; className?: string; showMine?: boolean }) {
   const { user, balance, positions, predict } = useStore();
   const guard = useRequireAuth();
   const ui = useWalletUI();
@@ -68,20 +69,18 @@ export function QuestionCard({ m, className }: { m: Market; className?: string }
     </div>
   );
 
-  if (mine.length > 0) {
-    return (
-      <Link to={`/predictions/${mine[0].id}`} className={cn("block hover:bg-secondary/40", className)}>
-        {head}
-        <div className="mt-1.5 space-y-0.5">{mine.map((p) => <MyLine key={p.id} m={m} p={p} />)}</div>
-      </Link>
-    );
-  }
-  if (!open) return null;
+  const lines = mine.length > 0 && (
+    <div className="mt-1.5 space-y-0.5">
+      {mine.map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><MyLine m={m} p={p} /></Link>)}
+    </div>
+  );
+  if (!open) return mine.length ? <div className={className}>{head}{lines}</div> : null;
 
   const tooMuch = amount > balance;
   return (
     <div className={className}>
       {head}
+      {showMine && lines}
       {side === null ? (
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           {(["YES", "NO"] as Side[]).map((sd) => (
@@ -142,19 +141,19 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
           <ul className="divide-y overflow-hidden rounded-xl border">
             {past.map((m) => {
               const st = stageOf(m);
-              const mine = user ? positions.find((p) => p.marketId === m.id && p.tx !== "failed") : undefined;
+              const mine = user ? positions.filter((p) => p.marketId === m.id && p.tx !== "failed") : [];
               const row = (
                 <>
                   <span className="flex items-baseline justify-between gap-4">
                     <span className="min-w-0 font-semibold leading-snug">{m.question}</span>
                     <span className="shrink-0 text-sm text-muted-foreground">
-                      {st === "result" ? (mine ? null : "Waiting for result") : st === "held" ? "Under review" : st === "void" || !m.outcome ? "Cancelled" : <b className={tone(m.outcome)}>{yn(m.outcome)}</b>}
+                      {st === "result" ? (mine.length ? null : "Waiting for result") : st === "held" ? "Under review" : st === "void" || !m.outcome ? "Cancelled" : <b className={tone(m.outcome)}>{yn(m.outcome)}</b>}
                     </span>
                   </span>
-                  {mine && <MyLine m={m} p={mine} className="mt-1" />}
+                  {mine.map((p) => <MyLine key={p.id} m={m} p={p} className="mt-1" />)}
                 </>
               );
-              return <li key={m.id}>{mine ? <Link to={`/predictions/${mine.id}`} className="block px-4 py-3 hover:bg-secondary/40">{row}</Link> : <div className="px-4 py-3">{row}</div>}</li>;
+              return <li key={m.id}>{mine.length ? <Link to={`/predictions/${mine[0].id}`} className="block px-4 py-3 hover:bg-secondary/40">{row}</Link> : <div className="px-4 py-3">{row}</div>}</li>;
             })}
           </ul>
         </section>
