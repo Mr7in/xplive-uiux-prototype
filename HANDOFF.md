@@ -485,3 +485,7 @@ Notes for production:
 - **Removed from the add-funds form:** the fee table, the EUR/USD switch (now a text link), method descriptions, the network chip and the Circle footer. The first top-up may still need an ID check; that screen is not designed here.
 - **Routes:** `/markets` is public browse; `/my-predictions` (and `/predictions`) is the personal list. `?group=done` opens Finished. The old `?view=` and `?group=tx` parameters are gone.
 - **Buttons:** on the stream page `Follow` and `Chat` are no longer lime, so Yes and No are the only coloured actions there.
+
+### Iteration 11.1: stream page on phone and tablet
+
+Below 1280px the order is: stream, channel header, **open questions**, chat, then the tabs. `OpenQuestionsStrip` (`components/predict.tsx`) shows the open questions as the same cards; one fills the width, several scroll sideways with unanswered ones first. Because the cards are right there, chat on these widths only mentions a question as text (`plainQuestions` on `StreamChat`) and the Predictions tab shows only "Earlier". Desktop is unchanged. The creator's own channel page is unchanged too.

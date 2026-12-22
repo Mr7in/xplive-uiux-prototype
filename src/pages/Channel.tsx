@@ -11,7 +11,7 @@ import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
 import { StreamChat } from "@/components/StreamChat";
 import { AskBar } from "@/components/deck";
-import { ChannelPredictions } from "@/components/predict";
+import { ChannelPredictions, OpenQuestionsStrip } from "@/components/predict";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -124,10 +124,10 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
  * Right rail: chat. Questions, predictions and results are messages in it. The channel owner
  * also gets the ask bar on top.
  */
-function Rail({ s }: { s: Streamer }) {
+function Rail({ s, plainQuestions }: { s: Streamer; plainQuestions?: boolean }) {
   const { user } = useStore();
   return (
-    <StreamChat handle={s.handle} live={s.live} creatorName={s.name} className="h-[min(620px,78vh)] md:h-[640px] xl:h-[calc(100vh-7rem)] xl:max-h-[860px]"
+    <StreamChat handle={s.handle} live={s.live} creatorName={s.name} plainQuestions={plainQuestions} className="h-[min(620px,78vh)] md:h-[640px] xl:h-[calc(100vh-7rem)] xl:max-h-[860px]"
       pinned={user?.channel === s.handle ? <AskBar handle={s.handle} stack className="border-0 p-0" /> : undefined} />
   );
 }
@@ -198,7 +198,7 @@ export default function Channel() {
         <TabsTrigger value="videos">Past streams</TabsTrigger>
         <TabsTrigger value="clips">Clips</TabsTrigger>
       </TabsList>
-      {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} /></TabsContent>}
+      {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} hideOpen={!wide && !isOwner} /></TabsContent>}
       <TabsContent value="about">
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-xl border bg-card p-5 md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
@@ -221,7 +221,7 @@ export default function Channel() {
     </Tabs>
   );
 
-  const rail = <Rail key={s.handle} s={s} />;
+  const rail = <Rail key={s.handle} s={s} plainQuestions={!wide} />;
 
   return (
     <div className={cn("mx-auto px-3 py-4 md:px-5", theatre && wide ? "max-w-none px-0 py-0 md:px-0" : "max-w-[1800px]")}>
@@ -230,6 +230,8 @@ export default function Channel() {
         <div className="min-w-0 space-y-4 md:space-y-5">
           {!(theatre && wide) && <Player s={s} theatre={false} onTheatre={() => setTheatre(true)} className="max-md:sticky max-md:top-14 max-md:z-30 max-md:-mx-3 max-md:-mt-4 max-md:rounded-none" />}
           {header}
+          {/* Phone and tablet: open questions come right after the stream, before chat. */}
+          {!wide && !isOwner && <OpenQuestionsStrip handle={s.handle} />}
           {!wide && rail}
           {lower}
           {similar.length > 0 && (

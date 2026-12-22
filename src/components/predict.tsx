@@ -119,14 +119,14 @@ export function QuestionCard({ m, className }: { m: Market; className?: string }
  * answered here too; past ones show the result and, if you took part, what happened to your money.
  * PLACEHOLDER: GET /channels/:handle/questions (open + the last N closed).
  */
-export function ChannelPredictions({ handle }: { handle: string }) {
+export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideOpen?: boolean }) {
   const { markets, positions, user } = useStore();
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
   const all = markets.filter((m) => m.handle === handle);
-  const open = all.filter((m) => m.status === "open").sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0));
+  const open = hideOpen ? [] : all.filter((m) => m.status === "open").sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0));
   const past = all.filter((m) => m.status !== "open").sort((a, b) => closedAt(b) - closedAt(a)).slice(0, 10);
-  if (!all.length) return <p className="py-10 text-center text-sm text-muted-foreground">No predictions on this stream yet.</p>;
+  if (!open.length && !past.length) return <p className="py-10 text-center text-sm text-muted-foreground">{hideOpen && all.length ? "No earlier predictions yet." : "No predictions on this stream yet."}</p>;
   const h = "mb-3 font-sans text-sm font-semibold tracking-normal text-label";
   return (
     <div className="space-y-8">
@@ -160,5 +160,26 @@ export function ChannelPredictions({ handle }: { handle: string }) {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Phone and tablet: the open questions sit directly under the stream, above chat, so the thing to act
+ * on is on the first screen. One question fills the width; several scroll sideways, one swipe each.
+ * Renders nothing when no question is open.
+ */
+export function OpenQuestionsStrip({ handle, className }: { handle: string; className?: string }) {
+  const { markets, positions, user } = useStore();
+  const [, force] = React.useReducer((x: number) => x + 1, 0);
+  React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
+  // Questions you have not answered come first; among those, the one closing soonest.
+  const answered = (id: string) => (user && positions.some((p) => p.marketId === id && p.tx !== "failed") ? 1 : 0);
+  const open = markets.filter((m) => m.handle === handle && m.status === "open").sort((a, b) => answered(a.id) - answered(b.id) || (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0));
+  if (!open.length) return null;
+  const many = open.length > 1;
+  return (
+    <section aria-label="Open predictions" className={cn(many && "-mx-3 flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:px-0", className)}>
+      {open.map((m) => <QuestionCard key={m.id} m={m} className={cn("rounded-2xl border bg-card p-4", many && "w-[86%] shrink-0 snap-center md:w-[calc(50%-5px)]")} />)}
+    </section>
   );
 }

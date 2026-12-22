@@ -112,7 +112,7 @@ function useNeedsMe(handle: string) {
 }
 
 /** One prediction entry in the timeline. Viewers act on a question right here; so does the creator. */
-function EventLine({ e, handle, creatorName }: { e: ChatEv; handle: string; creatorName: string }) {
+function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: string; creatorName: string; plain?: boolean }) {
   const { markets, positions, user } = useStore();
   const m = markets.find((x) => x.id === e.marketId);
   if (!m) return null;
@@ -126,7 +126,7 @@ function EventLine({ e, handle, creatorName }: { e: ChatEv; handle: string; crea
   switch (e.ev) {
     case "q":
       if (owner && st === "open") return <QuestionRow m={m} className="!rounded-xl !px-3" />;
-      if (!owner && st === "open" && !mine.length) {
+      if (!owner && st === "open" && !mine.length && !plain) {
         return (
           <div className="rounded-xl border bg-background p-3">
             <p className="mb-1 text-xs text-muted-foreground">{creatorName} asks</p>
@@ -170,7 +170,8 @@ function EventLine({ e, handle, creatorName }: { e: ChatEv; handle: string; crea
 const EMOTES = ["😂", "🔥", "👏", "😮", "💀", "🙏", "❤️", "👀", "🎉", "😭", "💪", "🤝", "GG", "LFG", "F", "W"];
 
 /** Live stream chat. Fills its container: give the wrapper a height (or flex-1 in a column). */
-export function StreamChat({ handle, live, creatorName, pinned, className }: { handle: string; live: boolean; creatorName: string; pinned?: React.ReactNode; className?: string }) {
+/** `plainQuestions`: the open questions are shown as cards elsewhere on the page (phone layout), so chat only mentions them. */
+export function StreamChat({ handle, live, creatorName, pinned, plainQuestions, className }: { handle: string; live: boolean; creatorName: string; pinned?: React.ReactNode; plainQuestions?: boolean; className?: string }) {
   const { user } = useStore();
   const guard = useRequireAuth();
   const [msgs, setMsgs] = useChat(handle, live, creatorName);
@@ -199,7 +200,8 @@ export function StreamChat({ handle, live, creatorName, pinned, className }: { h
     return () => io.current?.disconnect();
   }, []);
   React.useEffect(() => { listRef.current?.querySelectorAll("[data-ev]").forEach((el) => io.current?.observe(el)); }, [msgs]);
-  const docked = msgs.filter((x): x is ChatEv => isEv(x) && gone.has(x.id) && needsMe(x));
+  const plain = !!plainQuestions && user?.channel !== handle;
+  const docked = plain ? [] : msgs.filter((x): x is ChatEv => isEv(x) && gone.has(x.id) && needsMe(x));
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     guard(() => {
@@ -215,7 +217,7 @@ export function StreamChat({ handle, live, creatorName, pinned, className }: { h
       {docked.length > 0 && <div className="max-h-[45%] shrink-0 space-y-2 overflow-y-auto border-b p-2.5 text-sm">{docked.map((e) => <EventLine key={e.id} e={e} handle={handle} creatorName={creatorName} />)}</div>}
       <ol ref={listRef} onPointerEnter={() => { hold.current.hover = true; }} onPointerLeave={() => { hold.current.hover = false; }} onPointerDown={() => { hold.current.until = Date.now() + 6000; }} onScroll={(e) => { const el = e.currentTarget; setPaused(el.scrollHeight - el.scrollTop - el.clientHeight > 40); }} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 py-3 text-sm" aria-live="polite" aria-relevant="additions">
         {msgs.map((m) => isEv(m) ? (
-          <li key={m.id} data-ev={m.ev === "q" || m.ev === "closed" ? m.id : undefined} className={cn(m.ev !== "pick" && "py-0.5")}><EventLine e={m} handle={handle} creatorName={creatorName} /></li>
+          <li key={m.id} data-ev={m.ev === "q" || m.ev === "closed" ? m.id : undefined} className={cn(m.ev !== "pick" && "py-0.5")}><EventLine e={m} handle={handle} creatorName={creatorName} plain={plain} /></li>
         ) : (
           <li key={m.id} className={cn("chat-safe leading-relaxed", m.kind === "creator" && "rounded-md bg-neon/[0.06] px-2 py-1")}>
             {m.kind === "creator" && <Badge variant="neon" className="mr-1.5 px-1 py-0 text-[10px]">Creator</Badge>}
