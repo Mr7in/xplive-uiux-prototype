@@ -494,3 +494,31 @@ Below 1280px the order is: stream, channel header, **open questions**, chat, the
 
 - **Predict more than once.** While a question is open its card keeps the Yes / No buttons after you have predicted, so you can add to it or take the other side. Each prediction is its own position: its own line on the card (`Yes 5.00 → 11.26`), its own "You predicted" line in chat, its own row in My predictions and in the wallet. In chat the card stays live until the question closes. Production: confirm whether opposite-side predictions by the same account are allowed, and whether there is a per-question cap.
 - **Home hero** (`Hero` in `pages/Home.tsx`): one featured live stream in the centre with the previous and next ones peeking at the sides (click a side card or the arrows to rotate), like Twitch's home. The panel beside the player shows the channel, category, title and the stream's open question, which can be answered right there. On phones it is the player, the channel row with arrows, and the question card. The chat that used to sit beside the home player is gone. PLACEHOLDER: `GET /featured`.
+
+
+## Iteration 13: "Stream first" viewer flow (23 Dec 2026)
+
+Chosen from three concepts after Roman's review of iteration 12. The stream is the page and the bet sits in a dock under the video. Studio and the control deck are unchanged.
+
+### What changed
+
+| Area | Now | Files |
+|---|---|---|
+| Bet dock | One block directly under the video on every screen size: question, "closes in", Yes / No with "pays ×", stake 5 / 10 / 25 / 50 USDC, one button "Bet Yes · win X USDC". Several open questions: "Next bet · 1 of 2". No open question: says so and links to open bets. | `src/components/predict.tsx` (`BetDock`), `src/pages/Channel.tsx` |
+| Bet confirmation | After a bet the dock turns lime: "Bet placed: Yes, 10.00 USDC", what comes back, when the result comes, "Bet again", "See my bets". | `BetDock` |
+| Chat | Chat only mentions questions and results as lines. It no longer holds bet cards for viewers; the dock is the one place to bet. The streamer's ask bar in chat is unchanged. | `src/pages/Channel.tsx` (`plainQuestions`) |
+| Sign-up | One wide window. Left: lime panel with the offer "Bet on what happens in your favourite stream". Right: username, email, password, 18+ in one step. No logo box. No email check at sign-up; the email is confirmed before the first withdrawal. | `src/components/auth.tsx` |
+| Cashier | Opens right after sign-up. Step 1: amount in USDC (10 / 25 / 50 / 100 / other) with one line on what USDC is. Step 2: two equal choices, "Card or Apple Pay" (shows the EUR charged) and "Deposit in crypto". | `src/components/WalletDialogs.tsx` (`AddFundsDialog`, `FiatTab`) |
+| Home | "Open bets right now" list straight under the hero: question, stream, time left, Yes / No. Yes / No open the stream with that side picked (`/handle?side=yes`). | `OpenBetsList` in `predict.tsx`, `src/pages/Home.tsx` |
+| Open bets page | `/markets` is the same list, complete. | `src/pages/Markets.tsx` |
+| Left menu | Streams with an open bet are listed first and marked "Bet open". | `src/layouts/SiteLayout.tsx` |
+| Words | Viewer screens say "bet", "Open bets", "My bets". Routes are unchanged (`/markets`, `/my-predictions`). | several |
+
+### For Igor
+
+- **Email verification moved.** Sign-up creates the account without it. It must be required before the first withdrawal. The withdrawal-time check is not built in the prototype.
+- **Cashier quote direction is reversed.** The viewer picks USDC; the on-ramp quote must return the fiat amount to charge. Rate and fee in the prototype are placeholders.
+- **Bet confirmation** should appear only after the API accepts the bet. The prototype shows it at once.
+- **`?side=yes|no`** on a stream URL preselects the side in the dock for a logged-in viewer.
+- **Mock only:** demo streams open a new question 20 s after the last one closes (`DEMO_HANDLES`, `NEXT_QUESTIONS` in `src/lib/store.tsx`) so testers always find an open bet. Do not port.
+- `OpenQuestionsStrip` and `QuestionCard` in chat are no longer used on the stream page.

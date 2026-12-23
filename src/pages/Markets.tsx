@@ -1,3 +1,4 @@
+import { OpenBetsList } from "@/components/predict";
 import * as React from "react";
 import { useAuthDialog } from "@/components/auth";
 import { useSearchParams } from "react-router-dom";
@@ -28,17 +29,12 @@ const TABS: { v: MStatus; label: string; empty: string }[] = [
 
 /** Predictions (iteration 11): every open question on xp.live, one card each. A card opens its stream. */
 export default function Markets() {
-  usePageMeta("Predictions", "Every open YES/NO question on xp.live.");
+  usePageMeta("Open bets", "Every open yes or no bet on xp.live.");
   const { markets } = useStore();
-  const open = markets.filter((m) => m.status === "open").sort((a, b) => pool(b) - pool(a));
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
-      <PageHeader title="Open questions" />
-      <div className="mt-6">
-        {open.length
-          ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{open.map((m) => <MarketCard key={m.id} m={m} />)}</div>
-          : <EmptyState icon={Trophy} title="No questions are open right now" action={<Button asChild variant="outline"><Link to="/browse">Browse live streams</Link></Button>} />}
-      </div>
+      <PageHeader title="Open bets" />
+      <div className="mt-6"><OpenBetsList /></div>
       <section className="mt-12">
         <h2 className="mb-3 font-display text-xl font-bold">Recent results</h2>
         <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
@@ -49,16 +45,16 @@ export default function Markets() {
 
 /** My predictions: the viewer's own list. Logged out, it asks to log in. */
 export function MyPredictionsPage() {
-  usePageMeta("My predictions", "Your predictions and where your money is.");
+  usePageMeta("My bets", "Your bets and where your money is.");
   const { user } = useStore();
   const auth = useAuthDialog();
   const [params, setParams] = useSearchParams();
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
-      <PageHeader title="My predictions" />
+      <PageHeader title="My bets" />
       {user
         ? <MyPredictions group={params.get("group")} onGroup={(g) => setParams({ group: g })} />
-        : <EmptyState icon={Trophy} title="Log in to see your predictions" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />}
+        : <EmptyState icon={Trophy} title="Log in to see your bets" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />}
     </div>
   );
 }

@@ -243,20 +243,17 @@ function PoweredByCircle({ className }: { className?: string }) {
   );
 }
 
-function FiatTab({ onDone, onStep }: { onDone: () => void; onStep?: (form: boolean) => void }) {
+function FiatTab({ usdc, onDone, onStep }: { usdc: number; onDone: () => void; onStep?: (form: boolean) => void }) {
   const { buyWithFiat, transfers } = useStore();
   const [cur, setCur] = React.useState<Fiat>("EUR");
-  const [amount, setAmount] = React.useState("25");
   const [method, setMethod] = React.useState<FiatMethod>("Apple Pay");
   const [step, setStep] = React.useState<"form" | "pay" | "authorising" | "sent">("form");
-  const [other, setOther] = React.useState(false);
   const [hash, setHash] = React.useState("");
   React.useEffect(() => { onStep?.(step === "form"); }, [step, onStep]);
-  const amt = Number(amount) || 0;
-  const q = fiatQuote(amt, cur);
+  // What the card is charged so that exactly `usdc` arrives. PLACEHOLDER: the on-ramp's live quote.
+  const amt = Math.ceil((usdc / RATE[cur] / (1 - FEE)) * 100) / 100;
+  const q = { usdc, fee: Math.round(amt * FEE * 100) / 100 };
   const tx = transfers.find((t) => t.txHash === hash);
-  const tooSmall = amt > 0 && amt < 5;
-  const tooBig = amt > 1000;
 
   const pay = () => {
     setStep("authorising");
@@ -312,37 +309,19 @@ function FiatTab({ onDone, onStep }: { onDone: () => void; onStep?: (form: boole
     );
   }
 
-  // One decision per row: how much, how to pay, then pay. Fee and rate are one line, not a table.
   return (
     <div className="grid gap-4">
-      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Amount">
-        {[10, 25, 50, 100].map((v) => (
-          <button key={v} type="button" aria-pressed={amt === v && !other} onClick={() => { setAmount(String(v)); setOther(false); }}
-            className={cn("h-12 rounded-xl border font-mono text-base tabular transition-colors", amt === v && !other ? "border-foreground bg-foreground font-bold text-background" : "hover:border-input")}>{SYM[cur]}{v}</button>
-        ))}
-        <button type="button" aria-pressed={other} onClick={() => setOther(true)} className={cn("h-12 rounded-xl border text-sm transition-colors", other ? "border-foreground" : "text-label hover:border-input")}>Other</button>
-      </div>
-      {other && (
-        <div className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-lg text-muted-foreground">{SYM[cur]}</span>
-          <Input id="fiat-amt" autoFocus inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="h-12 pl-8 font-mono text-lg" />
-        </div>
-      )}
-      {tooSmall && <p className="text-sm text-coral-soft">The minimum is {SYM[cur]}5.</p>}
-      {tooBig && <p className="text-sm text-coral-soft">The maximum is {SYM[cur]}1,000.</p>}
-
-      <div role="radiogroup" aria-label="Pay with" className="grid grid-cols-3 gap-1.5">
+      <div role="radiogroup" aria-label="Pay with" className="grid grid-cols-3 gap-2">
         {METHODS.map(({ m, icon: Icon }) => (
           <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
-            className={cn("flex h-11 items-center justify-center gap-2 rounded-xl border text-sm transition-colors", method === m ? "border-foreground bg-secondary font-semibold" : "text-label hover:border-input")}>
+            className={cn("flex h-14 items-center justify-center gap-2 rounded-xl text-sm transition-colors", method === m ? "bg-foreground font-semibold text-background" : "bg-secondary hover:bg-surface")}>
             <Icon className="h-4 w-4" />{m}
           </button>
         ))}
       </div>
-
-      <Button size="lg" disabled={amt < 5 || tooBig} onClick={() => setStep("pay")}>Add {money(amt, cur)}</Button>
+      <Button size="lg" onClick={() => setStep("pay")}>Pay {money(amt, cur)}</Button>
       <p className="-mt-1 text-center text-xs text-muted-foreground">
-        You get <span className="font-mono tabular text-foreground">{fmtUSDC(q.usdc)}</span> · fee {money(q.fee, cur)} ·{" "}
+        You get <span className="font-mono tabular text-foreground">{fmtUSDC(q.usdc)}</span> · includes a {money(q.fee, cur)} card fee ·{" "}
         <button type="button" onClick={() => setCur(cur === "EUR" ? "USD" : "EUR")} className="underline underline-offset-2 hover:text-foreground">pay in {cur === "EUR" ? "USD" : "EUR"}</button>
       </p>
     </div>
@@ -350,25 +329,66 @@ function FiatTab({ onDone, onStep }: { onDone: () => void; onStep?: (form: boole
 }
 
 /**
- * Add funds (iteration 11). The default is the simple path: pick an amount, pick how to pay, pay.
- * Crypto (connect a wallet, send USDC, the testnet faucet) is one link away for people who have it.
- * `welcome` is the last step of sign-up: same form, with a way to skip.
+ * Add funds (iteration 13, "Stream first" cashier).
+ *   1. How much, in USDC (10 / 25 / 50 / 100 / other), with one line saying what USDC is.
+ *   2. Two equal choices: "Card or Apple Pay" (shows what the card is charged) or "Deposit in crypto".
+ * `welcome` is the same dialog opened straight after sign-up, with a way to skip.
  */
 export function AddFundsDialog({ open, onOpenChange, welcome }: { open: boolean; onOpenChange: (o: boolean) => void; welcome?: boolean }) {
   const { claimFaucet, faucetClaimedToday } = useStore();
-  const [crypto, setCrypto] = React.useState(false);
+  const [way, setWay] = React.useState<null | "card" | "crypto">(null);
+  const [amount, setAmount] = React.useState("25");
+  const [other, setOther] = React.useState(false);
   const [onForm, setOnForm] = React.useState(true);
-  React.useEffect(() => { if (open) { setCrypto(false); setOnForm(true); } }, [open]);
+  React.useEffect(() => { if (open) { setWay(null); setOnForm(true); setOther(false); setAmount("25"); } }, [open]);
+  const amt = Number(amount) || 0;
+  const bad = amt < 5 || amt > 1000;
+  const eur = Math.ceil((amt / RATE.EUR / (1 - FEE)) * 100) / 100;
   const link = "text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground";
+  const option = "flex min-h-[92px] flex-col items-start justify-center gap-1 rounded-2xl bg-secondary px-5 py-4 text-left transition-colors hover:bg-surface disabled:opacity-50";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          {welcome && <p className="mb-2 flex items-center gap-1.5" aria-label="Step 4 of 4">{[1, 2, 3, 4].map((n) => <span key={n} className="h-1 w-7 rounded-full bg-foreground" />)}</p>}
-          <DialogTitle>{crypto ? "Add USDC from a crypto wallet" : welcome && onForm ? "Add funds to start predicting" : "Add funds"}</DialogTitle>
-          <DialogDescription className="sr-only">Top up your balance.</DialogDescription>
+          <DialogTitle className="text-2xl">{way === "crypto" ? "Deposit in crypto" : way === "card" ? <>Add <span className="tabular">{amt.toFixed(2)}</span> USDC by card</> : welcome ? "Add funds to place your first bet" : "Add funds"}</DialogTitle>
+          <DialogDescription className={cn(way && "sr-only")}>Bets are placed in USDC, a digital dollar. 1 USDC is always 1 US dollar.</DialogDescription>
         </DialogHeader>
-        {crypto ? (
+        {way === null && (
+          <>
+            <div className="grid grid-cols-5 gap-2" role="group" aria-label="Amount in USDC">
+              {[10, 25, 50, 100].map((v) => (
+                <button key={v} type="button" aria-pressed={amt === v && !other} onClick={() => { setAmount(String(v)); setOther(false); }}
+                  className={cn("h-14 rounded-xl text-lg font-semibold tabular transition-colors", amt === v && !other ? "bg-foreground text-background" : "bg-secondary hover:bg-surface")}>{v}</button>
+              ))}
+              <button type="button" aria-pressed={other} onClick={() => setOther(true)} className={cn("h-14 rounded-xl text-sm transition-colors", other ? "bg-foreground font-semibold text-background" : "bg-secondary text-label hover:bg-surface")}>Other</button>
+            </div>
+            {other && (
+              <div className="relative">
+                <Input id="add-amt" autoFocus inputMode="decimal" aria-label="Amount in USDC" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} className="h-12 pr-16 font-mono text-lg" />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">USDC</span>
+              </div>
+            )}
+            {amt > 0 && bad && <p className="text-sm text-coral-soft">Choose between 5 and 1,000 USDC.</p>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" disabled={bad} onClick={() => setWay("card")} className={option}>
+                <span className="flex items-center gap-2 font-display text-lg font-bold"><CreditCard className="h-5 w-5" /> Card or Apple Pay</span>
+                <span className="text-sm text-label">You pay about <span className="tabular text-foreground">€{eur.toFixed(2)}</span></span>
+              </button>
+              <button type="button" disabled={bad} onClick={() => setWay("crypto")} className={option}>
+                <span className="flex items-center gap-2 font-display text-lg font-bold"><WalletIcon className="h-5 w-5" /> Deposit in crypto</span>
+                <span className="text-sm text-label">Send USDC from your own wallet</span>
+              </button>
+            </div>
+            {welcome && <button type="button" className={cn(link, "justify-self-center")} onClick={() => onOpenChange(false)}>Skip for now</button>}
+          </>
+        )}
+        {way === "card" && (
+          <>
+            <FiatTab usdc={amt} onDone={() => onOpenChange(false)} onStep={setOnForm} />
+            {onForm && <button type="button" className={cn(link, "justify-self-start")} onClick={() => setWay(null)}>Back</button>}
+          </>
+        )}
+        {way === "crypto" && (
           <>
             <Tabs defaultValue="connect">
               <TabsList className="grid grid-cols-2 rounded-lg border-0 bg-secondary p-1">
@@ -379,15 +399,7 @@ export function AddFundsDialog({ open, onOpenChange, welcome }: { open: boolean;
               <TabsContent value="manual"><ManualTab /></TabsContent>
             </Tabs>
             {NETWORK.testnet && <Button variant="secondary" disabled={faucetClaimedToday} onClick={() => { claimFaucet(); toast.success("10.00 test USDC on its way"); }}>{faucetClaimedToday ? "Test USDC claimed today" : "Get 10.00 test USDC"}</Button>}
-            <button type="button" className={link} onClick={() => setCrypto(false)}>Back to card and Apple Pay</button>
-          </>
-        ) : (
-          <>
-            <FiatTab onDone={() => onOpenChange(false)} onStep={setOnForm} />
-            <div className={cn("flex items-center justify-between gap-3", !onForm && "hidden")}>
-              <button type="button" className={link} onClick={() => setCrypto(true)}>I already have USDC</button>
-              {welcome && <button type="button" className={link} onClick={() => onOpenChange(false)}>Skip for now</button>}
-            </div>
+            <button type="button" className={cn(link, "justify-self-start")} onClick={() => setWay(null)}>Back</button>
           </>
         )}
       </DialogContent>

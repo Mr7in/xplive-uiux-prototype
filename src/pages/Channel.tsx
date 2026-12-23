@@ -11,7 +11,7 @@ import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
 import { StreamChat } from "@/components/StreamChat";
 import { AskBar } from "@/components/deck";
-import { ChannelPredictions, OpenQuestionsStrip } from "@/components/predict";
+import { BetDock, ChannelPredictions } from "@/components/predict";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -192,13 +192,13 @@ export default function Channel() {
   const lower = (
     <Tabs defaultValue={runs ? "predictions" : "about"}>
       <TabsList>
-        {runs && <TabsTrigger value="predictions">Predictions</TabsTrigger>}
+        {runs && <TabsTrigger value="predictions">Earlier bets</TabsTrigger>}
         <TabsTrigger value="about">About</TabsTrigger>
         <TabsTrigger value="schedule">Schedule</TabsTrigger>
         <TabsTrigger value="videos">Past streams</TabsTrigger>
         <TabsTrigger value="clips">Clips</TabsTrigger>
       </TabsList>
-      {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} hideOpen={!wide && !isOwner} /></TabsContent>}
+      {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} hideOpen={!isOwner} /></TabsContent>}
       <TabsContent value="about">
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-xl border bg-card p-5 md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
@@ -221,7 +221,7 @@ export default function Channel() {
     </Tabs>
   );
 
-  const rail = <Rail key={s.handle} s={s} plainQuestions={!wide} />;
+  const rail = <Rail key={s.handle} s={s} plainQuestions />;
 
   return (
     <div className={cn("mx-auto px-3 py-4 md:px-5", theatre && wide ? "max-w-none px-0 py-0 md:px-0" : "max-w-[1800px]")}>
@@ -229,9 +229,9 @@ export default function Channel() {
       <div className={cn("grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]", theatre && wide && "px-5 py-4")}>
         <div className="min-w-0 space-y-4 md:space-y-5">
           {!(theatre && wide) && <Player s={s} theatre={false} onTheatre={() => setTheatre(true)} className="max-md:sticky max-md:top-14 max-md:z-30 max-md:-mx-3 max-md:-mt-4 max-md:rounded-none" />}
+          {/* The bet dock: directly under the video on every screen size. */}
+          {!isOwner && s.live && <BetDock handle={s.handle} />}
           {header}
-          {/* Phone and tablet: open questions come right after the stream, before chat. */}
-          {!wide && !isOwner && <OpenQuestionsStrip handle={s.handle} />}
           {!wide && rail}
           {lower}
           {similar.length > 0 && (

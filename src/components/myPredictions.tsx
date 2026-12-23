@@ -125,13 +125,13 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
   const net = done.reduce((a, r) => a + (r.o.key === "won" ? r.o.back - r.p.amount : r.o.key === "lost" ? -r.p.amount : 0), 0);
 
   if (!rows.length) {
-    return <EmptyState icon={Trophy} title="No predictions yet" body="Open a live stream and answer a question in chat." action={<Button asChild><Link to="/markets">See open questions</Link></Button>} />;
+    return <EmptyState icon={Trophy} title="No bets yet" body="Open a live stream and answer a question in chat." action={<Button asChild><Link to="/markets">See open questions</Link></Button>} />;
   }
   return (
     <>
       <p className="mt-2 text-label">
         {view === "active"
-          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "prediction" : "predictions"}</> : "Nothing active right now"
+          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "bet" : "bets"}</> : "Nothing active right now"
           : <>Won and lost so far: <b className={cn("font-mono tabular", net > 0 ? "text-neon" : "text-foreground")}>{net >= 0 ? "+" : "−"}{fmtUSD2(Math.abs(net))}</b> USDC</>}
       </p>
       <Tabs value={view} onValueChange={(v) => onGroup(v as View)} className="mt-5">
@@ -143,7 +143,7 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
       <div className="mt-4">
         {list.length
           ? <ul className="divide-y overflow-hidden rounded-xl border">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
-          : <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} />}
+          : <EmptyState icon={Trophy} title={view === "active" ? "No active bets" : "Nothing finished yet"} />}
       </div>
     </>
   );

@@ -34,12 +34,12 @@ export default function PredictionDetail() {
   const [disputing, setDisputing] = React.useState(false);
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(tick, 1000); return () => window.clearInterval(t); }, []);
-  usePageMeta("My prediction");
+  usePageMeta("My bet");
 
-  if (!user) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="Log in to see your prediction" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} /></div>;
+  if (!user) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="Log in to see your bet" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} /></div>;
   const p = positions.find((x) => x.id === id);
   const m = p && markets.find((x) => x.id === p.marketId);
-  if (!p || !m) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="We can't find this prediction" body="It may belong to another account." action={<Button asChild variant="outline"><Link to="/markets">My predictions</Link></Button>} /></div>;
+  if (!p || !m) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="We can't find this bet" body="It may belong to another account." action={<Button asChild variant="outline"><Link to="/markets">My bets</Link></Button>} /></div>;
 
   const s = streamerByHandle(m.handle);
   const creator = s?.name ?? m.handle;
@@ -90,7 +90,7 @@ export default function PredictionDetail() {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-8 md:px-8">
-      <Link to={`/my-predictions?group=${group === "done" ? "done" : "active"}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My predictions</Link>
+      <Link to={`/my-predictions?group=${group === "done" ? "done" : "active"}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My bets</Link>
 
       <div className="mt-4 flex items-start gap-3">
         {s && <ChannelAvatar s={s} size={44} ring={false} className="shrink-0" />}

@@ -141,7 +141,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
       if (!p) return null;
       return (
         <Link to={`/predictions/${p.id}`} className={cn(box, "hover:bg-secondary")}>
-          {about("You predicted")}
+          {about("You bet")}
           {p.tx === "failed" ? <span className="text-muted-foreground">Not placed</span> : <span><b className={tone(p.side)}>{yn(p.side)}</b> {n(p.amount)} <span className="text-muted-foreground">→</span> {n(positionOutcome(m, p).back || estimateBack(m, p.side, p.amount))}</span>}
         </Link>
       );
@@ -163,7 +163,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
       return p ? <p className="font-semibold text-neon">+{n(positionOutcome(m, p).back)} USDC paid to you</p> : null;
     }
     default:
-      return <p className="text-xs text-muted-foreground">{e.user} predicted <b className={tone(e.side!)}>{yn(e.side!)}</b></p>;
+      return <p className="text-xs text-muted-foreground">{e.user} bet <b className={tone(e.side!)}>{yn(e.side!)}</b></p>;
   }
 }
 

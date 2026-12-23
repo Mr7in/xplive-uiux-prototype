@@ -23,8 +23,8 @@ import { SignInDialog, useAuthDialog } from "@/components/auth";
 /** Top bar (iteration 11): where the streams are, where the open questions are, and your own predictions. */
 const navLinks = [
   { to: "/browse", label: "Streams", icon: Trophy, mine: false },
-  { to: "/markets", label: "Predictions", icon: Trophy, mine: false },
-  { to: "/my-predictions", label: "My predictions", icon: CircleHelp, mine: true },
+  { to: "/markets", label: "Open bets", icon: Trophy, mine: false },
+  { to: "/my-predictions", label: "My bets", icon: CircleHelp, mine: true },
 ];
 
 const groups: CategoryGroup[] = ["Games", "Casino", "IRL", "Sports"];
@@ -194,12 +194,14 @@ function AccountMenu() {
 }
 
 function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () => void; categories?: boolean }) {
-  const { user, follows } = useStore();
+  const { user, follows, markets } = useStore();
+  const betOpen = new Set(markets.filter((m) => m.status === "open").map((m) => m.handle));
   const [moreFollowed, setMoreFollowed] = React.useState(false);
   const [moreLive, setMoreLive] = React.useState(false);
   const followed = user ? (follows[user.id] ?? []).map((h) => streamerByHandle(h)!).filter(Boolean).sort((a, b) => Number(b.live) - Number(a.live) || b.viewers - a.viewers) : [];
   const followedSet = new Set(followed.map((s) => s.handle));
-  const recommended = streamers.filter((s) => s.live && !followedSet.has(s.handle)).sort((a, b) => b.viewers - a.viewers);
+  // Streams with a bet open come first, so the left menu leads to something to bet on.
+  const recommended = streamers.filter((s) => s.live && !followedSet.has(s.handle)).sort((a, b) => Number(betOpen.has(b.handle)) - Number(betOpen.has(a.handle)) || b.viewers - a.viewers);
   const topCats = [...categories].sort((a, b) => categoryStats(b.slug).viewers - categoryStats(a.slug).viewers).slice(0, 8);
 
   const Row = ({ s }: { s: (typeof streamers)[number] }) => (
@@ -208,7 +210,7 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
         <ChannelAvatar s={s} size={28} ring={false} className={cn(!s.live && "opacity-60")} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-sm font-semibold", !s.live && "text-muted-foreground")}>{s.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{s.live ? categories.find((c) => c.slug === s.category)?.name : "Offline"}</span>
+          <span className={cn("block truncate text-xs", betOpen.has(s.handle) ? "font-semibold text-neon" : "text-muted-foreground")}>{betOpen.has(s.handle) ? "Bet open" : s.live ? categories.find((c) => c.slug === s.category)?.name : "Offline"}</span>
         </span>
         {s.live && <span className="flex items-center gap-1 font-mono text-[11px] text-label"><span className="h-1.5 w-1.5 rounded-full bg-live" />{compact(s.viewers)}</span>}
       </NavLink>
@@ -306,7 +308,7 @@ export default function SiteLayout() {
             <div className="flex h-16 shrink-0 items-center border-b px-4"><Link to="/" onClick={() => setMenuOpen(false)}><Logo size={28} /></Link></div>
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <ul className="border-b pb-3">
-                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Predictions" }, ...(user ? [{ to: "/my-predictions", label: "My predictions" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
+                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Open bets" }, ...(user ? [{ to: "/my-predictions", label: "My bets" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
                   <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>

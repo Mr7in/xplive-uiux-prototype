@@ -172,6 +172,17 @@ type SyncMsg =
  * asked of the creator and there is no challenge period (XP-854).
  */
 export const NO_ANSWERS = "Nobody answered, so there was nothing to settle.";
+/** Mock only: streams that keep asking questions during a demo, and what they ask next. */
+const DEMO_HANDLES = Array.from(new Set(seedMarkets.filter((m) => m.status === "open").map((m) => m.handle)));
+const NEXT_QUESTIONS = [
+  "Will the next round be won in under 2 minutes?",
+  "Will chat's pick win the next one?",
+  "Will there be a comeback before the break?",
+  "Will the next attempt succeed first try?",
+  "Will the score be even at the next checkpoint?",
+  "Will the streamer beat their best time this run?",
+];
+
 function closeNow(m: Market, at: number): Market {
   if (m.yesPool + m.noPool === 0) return { ...m, status: "voided", secondsLeft: 0, closedMinsAgo: 0, closedAt: at, settledAt: at, voidReason: NO_ANSWERS };
   return { ...m, status: "awaiting", secondsLeft: 0, closedMinsAgo: 0, closedAt: at };
@@ -323,6 +334,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           return m;
         });
+        // Mock only: a live demo stream never stays without an open bet for long. 20 s after its last
+        // question closed it asks the next one, so a tester always finds something to bet on.
+        // PLACEHOLDER: in production questions come from the streamer's control deck.
+        const fresh: Market[] = [];
+        for (const h of DEMO_HANDLES) {
+          if (h === s.user?.channel) continue;
+          const own = markets.filter((m) => m.handle === h);
+          if (own.some((m) => m.status === "open")) continue;
+          const last = Math.max(0, ...own.map((m) => m.closedAt ?? 0));
+          if (!last || now - last < 20_000) continue;
+          const n = own.length;
+          const q = NEXT_QUESTIONS[(n + h.length) % NEXT_QUESTIONS.length];
+          const yes = 40 + ((n * 37 + h.length * 11) % 160);
+          const no = 40 + ((n * 53 + h.length * 7) % 160);
+          const secs = 150 + ((n * 45 + h.length * 20) % 200);
+          fresh.push({ id: `m-demo-${h}-${n}`, handle: h, question: q, rule: "Settles on what is shown on stream.", status: "open", yesPool: yes, noPool: no, predictors: 12 + ((n * 9 + h.length) % 60), secondsLeft: secs, durationSec: secs, openedAt: now,
+            script: { outcome: (n + h.length) % 2 ? "YES" : "NO", evidence: "As shown on stream", clipAt: "2:31:10" } });
+        }
+        if (fresh.length) markets = [...fresh, ...markets];
         return { ...s, markets, balance, transfers };
       });
     }, 1000);

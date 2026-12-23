@@ -1,3 +1,4 @@
+import { OpenBetsList } from "@/components/predict";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -109,6 +110,12 @@ export default function Home() {
     <div className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 pb-6 md:gap-12 md:px-8 md:pt-6">
       <Hero />
 
+      {/* Straight under the hero: every stream that has a bet open right now. */}
+      <section>
+        <SectionHeader title="Open bets right now" href="/markets" linkLabel="All open bets" />
+        <OpenBetsList limit={phone ? 4 : 6} />
+      </section>
+
       {user && followedLive.length > 0 && (
         <section>
           <SectionHeader title="Live channels you follow" href="/following" count={followedLive.length} />
@@ -131,12 +138,6 @@ export default function Home() {
 
       <LiveGrid limit={phone ? 4 : 8} />
 
-      <section>
-        <SectionHeader title="Top predictions right now" href="/markets" linkLabel="All predictions" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {topMarkets.slice(0, phone ? 3 : 8).map((m) => <MarketCard key={m.id} m={m} />)}
-        </div>
-      </section>
 
       {/* Desktop only: on phones Browse covers categories, and channel pages cover closing and settled questions. */}
       <section className="hidden md:block">
