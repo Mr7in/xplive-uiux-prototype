@@ -50,12 +50,12 @@ function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnTyp
     }
   };
   return (
-    <div ref={box} className={cn("group relative overflow-hidden bg-black", full ? "flex items-center justify-center" : theatre ? "rounded-none" : "rounded-2xl", className)}>
+    <div ref={box} className={cn("group relative overflow-hidden bg-black", full ? "flex items-center justify-center" : theatre ? "rounded-none" : "rounded-xl", className)}>
       <LivePlayer ref={player} s={s} className={cn("rounded-none", (full || theatre) && "mx-auto max-h-[calc(100vh-4rem)] w-auto max-w-full", full && "max-h-screen")} onPlaying={setPlaying}>
         {!s.live && (
           <span className="absolute inset-0 grid place-items-center bg-background/85">
             <span className="flex flex-col items-center gap-3 text-center">
-              <span className="font-display text-2xl font-bold">{s.name} is offline</span>
+              <span className="font-display text-2xl font-semibold">{s.name} is offline</span>
               <span className="flex items-center gap-1.5 text-sm text-label"><CalendarClock className="h-4 w-4" /> Usually live {s.schedule}</span>
               <Button variant="outline" onClick={() => guard(() => toast.success(`We’ll notify you when ${s.name} goes live`))}><Bell /> Notify me</Button>
             </span>
@@ -63,7 +63,7 @@ function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnTyp
         )}
       </LivePlayer>
       {s.live && muted && (
-        <button onClick={toggleMute} className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-black"><VolumeX className="h-4 w-4" /> Click to unmute</button>
+        <button onClick={toggleMute} className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-sm bg-black/80 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-black"><VolumeX className="h-4 w-4" /> Unmute</button>
       )}
       {s.live && (
         <>
@@ -106,7 +106,7 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
         </DialogHeader>
         <div className="grid grid-cols-4 gap-2" role="group" aria-label="Tip amount">
           {[1, 5, 10, 25].map((a) => (
-            <button key={a} onClick={() => setAmt(a)} aria-pressed={amt === a} className={cn("h-12 rounded-xl border font-mono font-bold", amt === a ? "border-neon bg-lime text-lime-ink" : "hover:border-input")}>{fmtUSDC(a)}</button>
+            <button key={a} onClick={() => setAmt(a)} aria-pressed={amt === a} className={cn("h-12 rounded-xl border font-mono font-semibold", amt === a ? "border-neon bg-lime text-lime-ink" : "hover:border-input")}>{fmtUSDC(a)}</button>
           ))}
         </div>
         <Textarea value={msg} onChange={(e) => setMsg(e.target.value.slice(0, 140))} placeholder="Add a message (optional)" aria-label="Message" />
@@ -127,7 +127,7 @@ function TipDialog({ open, onOpenChange, name }: { open: boolean; onOpenChange: 
 function Rail({ s, plainQuestions }: { s: Streamer; plainQuestions?: boolean }) {
   const { user } = useStore();
   return (
-    <StreamChat handle={s.handle} live={s.live} creatorName={s.name} plainQuestions={plainQuestions} className="h-[min(620px,78vh)] md:h-[640px] xl:h-[calc(100vh-7rem)] xl:max-h-[860px]"
+    <StreamChat handle={s.handle} live={s.live} creatorName={s.name} plainQuestions={plainQuestions} className="h-[min(620px,78vh)] rounded-xl md:h-[640px] xl:h-[calc(100vh-4rem)] xl:rounded-none xl:border-0 xl:bg-transparent"
       pinned={user?.channel === s.handle ? <AskBar handle={s.handle} stack className="border-0 p-0" /> : undefined} />
   );
 }
@@ -149,19 +149,19 @@ export default function Channel() {
   const isOwner = user?.channel === s.handle;
   const similar = streamers.filter((x) => x.category === s.category && x.handle !== s.handle);
   const runs = mine.length > 0;
+  const docked = !isOwner && s.live;
   const share = () => { try { navigator.clipboard?.writeText(window.location.href); } catch { /* clipboard blocked */ } toast("Link copied"); };
 
   const header = (
-    <div className="flex flex-wrap items-center gap-3 md:items-start md:gap-4">
-      <span className="hidden md:block"><ChannelAvatar s={s} size={64} /></span>
-      <span className="md:hidden"><ChannelAvatar s={s} size={44} /></span>
-      <div className="min-w-0 flex-1 md:min-w-[12rem]">
-        <h1 className="flex items-center gap-2 font-display text-lg font-extrabold md:text-2xl">{s.name} {s.verified && <Verified />}</h1>
-        <p className="line-clamp-1 text-sm font-medium text-label md:mt-0.5 md:text-base">{s.title}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:mt-1 md:text-sm">
-          <Link to={`/category/${cat.slug}`} className="font-semibold text-foreground hover:underline">{cat.name}</Link>
-          {s.live && <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-live" /> <span className="font-mono tabular">{fmt(s.viewers)}</span> watching</span>}
-          <span className="hidden md:inline">{compact(s.followers)} followers</span>
+    <div className="flex items-center gap-3 md:gap-4">
+      <ChannelAvatar s={s} size={wide ? 48 : 40} ring={false} />
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate font-display text-base font-semibold leading-6 md:text-xl md:leading-7">{s.title}</h1>
+        <p className="flex min-w-0 items-center gap-x-2 truncate text-sm leading-5 text-label">
+          <span className="font-medium text-foreground">{s.name}</span>
+          <span aria-hidden>·</span><Link to={`/category/${cat.slug}`} className="truncate hover:text-foreground">{cat.name}</Link>
+          {s.live && <span className="hidden items-center gap-2 sm:inline-flex"><span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(s.viewers)}</span> watching</span></span>}
+          <span className="hidden items-center gap-2 lg:inline-flex"><span aria-hidden>·</span><span><span className="font-mono tabular">{compact(s.followers)}</span> followers</span></span>
         </p>
       </div>
       <div className="flex shrink-0 gap-1.5 md:gap-2">
@@ -200,13 +200,13 @@ export default function Channel() {
       </TabsList>
       {runs && <TabsContent value="predictions"><ChannelPredictions handle={s.handle} hideOpen={!isOwner} /></TabsContent>}
       <TabsContent value="about">
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border bg-card p-5 md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
-          <div className="rounded-xl border bg-card p-5"><h3 className="mb-2 font-display font-semibold">Channel rules</h3><ol className="list-decimal space-y-1 pl-4 text-sm text-label"><li>Be kind to the creator and each other.</li><li>No spam, links or begging for tips.</li><li>Prediction talk is welcome, harassment over results isn’t.</li></ol></div>
+        <div className="grid gap-8 md:grid-cols-3">
+          <div className="md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
+          <div><h3 className="mb-2 font-display font-semibold">Channel rules</h3><ol className="list-decimal space-y-1 pl-4 text-sm text-label"><li>Be kind to the creator and each other.</li><li>No spam, links or begging for tips.</li><li>Bet talk is welcome, harassment over results isn’t.</li></ol></div>
         </div>
       </TabsContent>
       <TabsContent value="schedule">
-        <div className="rounded-xl border bg-card p-5"><p className="flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4" /> {s.schedule}</p><p className="mt-1 text-sm text-muted-foreground">Times shown in the creator’s time zone. Turn on go-live notifications to never miss one.</p></div>
+        <div><p className="flex items-center gap-2 font-medium"><CalendarClock className="h-4 w-4" /> {s.schedule}</p><p className="mt-1 text-sm text-muted-foreground">Times shown in the creator’s time zone. </p></div>
       </TabsContent>
       <TabsContent value="videos">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -224,24 +224,24 @@ export default function Channel() {
   const rail = <Rail key={s.handle} s={s} plainQuestions />;
 
   return (
-    <div className={cn("mx-auto px-3 py-4 md:px-5", theatre && wide ? "max-w-none px-0 py-0 md:px-0" : "max-w-[1800px]")}>
+    <div>
       {theatre && wide && <Player s={s} theatre onTheatre={() => setTheatre(false)} />}
-      <div className={cn("grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]", theatre && wide && "px-5 py-4")}>
-        <div className="min-w-0 space-y-4 md:space-y-5">
-          {!(theatre && wide) && <Player s={s} theatre={false} onTheatre={() => setTheatre(true)} className="max-md:sticky max-md:top-14 max-md:z-30 max-md:-mx-3 max-md:-mt-4 max-md:rounded-none" />}
-          {/* The bet dock: directly under the video on every screen size. */}
-          {!isOwner && s.live && <BetDock handle={s.handle} />}
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-5 px-4 py-4 md:px-6 xl:py-5">
+          {!(theatre && wide) && <Player s={s} theatre={false} onTheatre={() => setTheatre(true)} className={cn("max-md:sticky max-md:top-14 max-md:z-30 max-md:-mx-4 max-md:-mt-4 max-md:rounded-none", docked && "md:rounded-b-none")} />}
+          {/* The bet dock is part of the picture: no gap between it and the video. */}
+          {docked && <BetDock handle={s.handle} className={cn("!mt-0 max-md:-mx-4 md:rounded-b-xl", theatre && wide && "md:rounded-t-xl")} />}
           {header}
           {!wide && rail}
           {lower}
           {similar.length > 0 && (
-            <div className="rounded-xl border p-4">
-              <p className="mb-3 text-sm font-semibold text-label">More in {cat.name}</p>
-              <div className="flex flex-wrap gap-3">{similar.map((x) => <Link key={x.handle} to={`/${x.handle}`} className="flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm hover:border-input"><ChannelAvatar s={x} size={28} ring={false} />{x.name}{x.live && <span className="h-1.5 w-1.5 rounded-full bg-live" />}</Link>)}</div>
+            <div className="border-t pt-5">
+              <p className="mb-3 text-sm font-medium text-label">More in {cat.name}</p>
+              <div className="flex flex-wrap gap-3">{similar.map((x) => <Link key={x.handle} to={`/${x.handle}`} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-secondary"><ChannelAvatar s={x} size={28} ring={false} />{x.name}{x.live && <span className="h-1.5 w-1.5 rounded-full bg-live" />}</Link>)}</div>
             </div>
           )}
         </div>
-        {wide && <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start" aria-label="Questions and chat">{rail}</aside>}
+        {wide && <aside className="border-l xl:sticky xl:top-16 xl:self-start" aria-label="Chat">{rail}</aside>}
       </div>
       <TipDialog open={tip} onOpenChange={setTip} name={s.name} />
     </div>

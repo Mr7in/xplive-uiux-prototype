@@ -37,13 +37,13 @@ export default function Category() {
           </div>
         )}
         <div className="relative flex flex-col gap-6 px-4 pb-6 pt-16 sm:flex-row sm:items-end md:px-8 md:pt-28">
-          <div className="w-36 shrink-0 overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 sm:w-44"><div className="aspect-[3/4]"><BoxArt c={c} /></div></div>
+          <div className="w-36 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10 sm:w-44"><div className="aspect-[3/4]"><BoxArt c={c} /></div></div>
           <div className="min-w-0 flex-1">
             <Link to="/browse?tab=categories" className="text-sm text-label hover:text-foreground">Categories / {c.group}</Link>
-            <h1 className="mt-1 font-display text-4xl font-extrabold leading-tight md:text-5xl">{c.name}</h1>
+            <h1 className="mt-1 font-display text-4xl font-semibold leading-tight md:text-5xl">{c.name}</h1>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-label">
-              <span><span className="font-mono font-bold text-foreground">{compact(st.viewers)}</span> watching</span>
-              <span><span className="font-mono font-bold text-foreground">{compact(c.followers)}</span> followers</span>
+              <span><span className="font-mono font-semibold text-foreground">{compact(st.viewers)}</span> watching</span>
+              <span><span className="font-mono font-semibold text-foreground">{compact(c.followers)}</span> followers</span>
               <span>{st.live} live now</span>
             </p>
             <p className="mt-2 max-w-2xl text-label">{c.description}</p>
@@ -67,7 +67,7 @@ export default function Category() {
 
       {catMarkets.length > 0 && (
         <section className="mt-12">
-          <SectionHeader title={`Predictions in ${c.name}`} href="/markets" />
+          <SectionHeader title={`Bets in ${c.name}`} href="/markets" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{catMarkets.map((m) => <MarketCard key={m.id} m={m} />)}</div>
         </section>
       )}

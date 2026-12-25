@@ -135,7 +135,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
           </div>
         );
       }
-      return <p className="leading-relaxed"><span className="font-semibold text-neon">{creatorName}</span><span className="text-label"> asked: {m.question}</span></p>;
+      return <p className="leading-relaxed text-label"><span className="font-semibold text-foreground">{creatorName}</span> opened a bet: {m.question}</p>;
     case "mine": {
       const p = positions.find((x) => x.id === e.posId);
       if (!p) return null;
@@ -148,7 +148,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
     }
     case "closed":
       if (owner && st === "result") return <QuestionRow m={m} className="!rounded-xl !px-3" />;
-      return <p className="truncate text-xs text-muted-foreground">Answers closed · {m.question}</p>;
+      return <p className="truncate text-xs text-muted-foreground">Bet closed · {m.question}</p>;
     case "result":
       return (
         <div className={box}>

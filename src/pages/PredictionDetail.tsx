@@ -63,12 +63,12 @@ export default function PredictionDetail() {
     ? { title: "Not placed", body: "The transaction didn't go through. Nothing left your wallet.", time: when(placed), state: "stop" }
     : { title: `You picked ${p.side} with ${fmtUSDC(p.amount)}`, body: pending ? <PositionSteps tx={p.tx} /> : `Confirmed on Polygon${testnet}`, time: when(placed), state: pending ? "now" : "done", tx: <TxLink hash={p.txHash} pending={pending} label={`Stake transaction${testnet}`} /> });
   if (p.tx !== "failed") {
-    if (m.status === "open") steps.push({ title: "Answers close", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
-    else steps.push({ title: "Answers closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
+    if (m.status === "open") steps.push({ title: "Bet closes", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
+    else steps.push({ title: "Bet closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
 
     if (m.status === "open") steps.push({ title: `${creator} posts the result`, state: "next" });
     else if (m.status === "awaiting") steps.push({ title: `Waiting for ${creator} to post the result`, body: `No result by ${clock(resultDue(m))}: everyone is refunded.`, state: "now" });
-    else if (m.status === "voided") steps.push({ title: "Question cancelled", body: m.voidReason, time: when(closedAt(m)), state: "done" });
+    else if (m.status === "voided") steps.push({ title: "Bet cancelled", body: m.voidReason, time: when(closedAt(m)), state: "done" });
     else steps.push({ title: `Result posted: ${m.outcome}`, body: `By ${m.settledByMod ? `${m.settledByMod} (mod)` : creator}. ${m.outcome === p.side ? "That is your pick." : `You picked ${p.side}.`}`, time: when(settledAt(m)), state: "done" });
 
     // Challenge period: 30 minutes after the result, then the result is final.
@@ -95,7 +95,7 @@ export default function PredictionDetail() {
       <div className="mt-4 flex items-start gap-3">
         {s && <ChannelAvatar s={s} size={44} ring={false} className="shrink-0" />}
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold leading-tight md:text-3xl">{m.question}</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight md:text-3xl">{m.question}</h1>
           <p className="mt-1 text-sm text-muted-foreground"><Link to={`/${m.handle}`} className="text-label hover:text-foreground">{creator}</Link> · {m.rule}</p>
         </div>
       </div>
@@ -104,7 +104,7 @@ export default function PredictionDetail() {
       <Card className={cn("mt-6", (o.key === "won" || (o.key === "challenge" && m.outcome === p.side)) && "border-neon/30", o.key === "held" && "border-warn/40")}>
         <CardContent className="grid gap-5 pt-6 md:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <p className={cn("font-display text-xl font-bold", o.key === "won" && "text-neon", o.key === "held" && "text-warn")}>{headline}</p>
+            <p className={cn("font-display text-xl font-semibold", o.key === "won" && "text-neon", o.key === "held" && "text-warn")}>{headline}</p>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-label">{whereIsMyMoney(row)}</p>
           </div>
           <p className="self-center whitespace-nowrap text-right font-mono text-lg tabular">

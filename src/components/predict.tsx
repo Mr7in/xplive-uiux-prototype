@@ -18,10 +18,10 @@ import { challengeEnds, clock, closedAt, stageOf } from "@/lib/ledger";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
 import { estimateBack, positionOutcome } from "@/components/trust";
-import { ChannelAvatar } from "@/components/xp";
+import { ChannelAvatar, ClosingLine, Odds } from "@/components/xp";
 import { streamerByHandle } from "@/data/streamers";
 import { Button } from "@/components/ui/button";
-import { cn, fmtUSD2, timeLeft } from "@/lib/utils";
+import { cn, fmt, fmtUSD2, timeLeft } from "@/lib/utils";
 
 const AMOUNTS = [1, 5, 10, 25, 50];
 const yn = (s: Side) => (s === "YES" ? "Yes" : "No");
@@ -64,10 +64,10 @@ export function QuestionCard({ m, className, showMine = true }: { m: Market; cla
 
   const head = (
     <div className="flex items-start justify-between gap-3">
-      <p className="min-w-0 font-display text-base font-bold leading-snug text-balance">{m.question}</p>
+      <p className="min-w-0 font-display text-base font-semibold leading-snug text-balance">{m.question}</p>
       {open && (side
         ? <button type="button" aria-label="Back" onClick={() => setSide(null)} className="-mr-1 -mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
-        : <span role="timer" aria-label={`Closes in ${timeLeft(secs)}`} className={cn("shrink-0 font-mono text-sm font-bold tabular", secs <= 30 ? "text-warn" : "text-muted-foreground")}>{timeLeft(secs)}</span>)}
+        : <span role="timer" aria-label={`Closes in ${timeLeft(secs)}`} className={cn("shrink-0 font-mono text-sm font-semibold tabular", secs <= 30 ? "text-warn" : "text-muted-foreground")}>{timeLeft(secs)}</span>)}
     </div>
   );
 
@@ -89,7 +89,7 @@ export function QuestionCard({ m, className, showMine = true }: { m: Market; cla
             <button key={sd} type="button" onClick={() => guard(() => setSide(sd))}
               className={cn("flex h-11 items-center justify-between rounded-xl border px-3.5 transition-colors",
                 sd === "YES" ? "border-yes/25 bg-yes-tint text-yes hover:border-yes/60" : "border-no/25 bg-no-tint text-no hover:border-no/60")}>
-              <span className="font-display text-base font-extrabold">{yn(sd)}</span>
+              <span className="font-display text-base font-semibold">{yn(sd)}</span>
               <span className="font-mono text-sm tabular">×{multiplier(m, sd).toFixed(2)}</span>
             </button>
           ))}
@@ -99,7 +99,7 @@ export function QuestionCard({ m, className, showMine = true }: { m: Market; cla
           <div className="mt-2.5 grid grid-cols-5 gap-1.5" role="group" aria-label="Stake in USDC">
             {AMOUNTS.map((a) => (
               <button key={a} type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}
-                className={cn("h-10 rounded-lg border font-mono text-sm tabular transition-colors", amount === a ? "border-foreground bg-foreground font-bold text-background" : "text-label hover:border-input")}>{a}</button>
+                className={cn("h-10 rounded-lg border font-mono text-sm tabular transition-colors", amount === a ? "border-foreground bg-foreground font-semibold text-background" : "text-label hover:border-input")}>{a}</button>
             ))}
           </div>
           {tooMuch
@@ -139,8 +139,8 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
       )}
       {past.length > 0 && (
         <section>
-          <h3 className={h}>Earlier</h3>
-          <ul className="divide-y overflow-hidden rounded-xl border">
+          {open.length > 0 && <h3 className={h}>Earlier</h3>}
+          <ul className="divide-y border-b">
             {past.map((m) => {
               const st = stageOf(m);
               const mine = user ? positions.filter((p) => p.marketId === m.id && p.tx !== "failed") : [];
@@ -155,7 +155,7 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
                   {mine.map((p) => <MyLine key={p.id} m={m} p={p} className="mt-1" />)}
                 </>
               );
-              return <li key={m.id}>{mine.length ? <Link to={`/predictions/${mine[0].id}`} className="block px-4 py-3 hover:bg-secondary/40">{row}</Link> : <div className="px-4 py-3">{row}</div>}</li>;
+              return <li key={m.id}>{mine.length ? <Link to={`/predictions/${mine[0].id}`} className="block py-3 hover:bg-secondary/40">{row}</Link> : <div className="py-3">{row}</div>}</li>;
             })}
           </ul>
         </section>
@@ -165,14 +165,15 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
 }
 
 /**
- * The bet dock (iteration 13, "Stream first"). It sits directly under the video on every screen size
- * and is the one place a viewer bets on this stream:
+ * The bet dock (iteration 14, "scoreboard"). It is attached to the bottom edge of the video, like the
+ * score in a sports broadcast, on the stream page and in the home hero:
  *
- *   the question · closes in 1:41 · 214 bets
- *   [ Yes  pays ×1.55 ]   [ No  pays ×2.53 ]
- *   5 · 10 · 25 · 50 USDC                 [ Bet Yes · win 15.50 USDC ]
+ *   ▔▔▔▔▔▔▔▔▔▔▔▔ the closing line, draining ▔▔▔▔▔
+ *   the question                   [ Yes ×1.55 ] [ No ×2.53 ]
+ *   Closes in 1:41 · 214 bets
+ *   5 · 10 · 25 · 50 USDC          [ Bet Yes · win 15.50 USDC ]     (after picking a side)
  *
- * Placing a bet turns the dock lime: what was bet, what comes back, when the result is due, with
+ * Placing a bet turns the line lime: what was bet, what comes back, when the result is due, with
  * "Bet again" and "See my bets". With no open question it says so and points at streams that have one,
  * so nobody has to hunt. PLACEHOLDER: POST /predictions; the confirmation should wait for the API's OK.
  */
@@ -194,19 +195,23 @@ export function BetDock({ handle, className }: { handle: string; className?: str
   const m = open.find((x) => x.id === qid) ?? open[0];
   const at = m ? open.indexOf(m) : 0;
   const mineAll = user ? positions.filter((p) => p.tx !== "failed") : [];
-  const box = cn("rounded-2xl bg-card p-4 md:p-5", className);
+  const box = cn("bg-card", className);
+  const pad = "px-4 py-4 md:px-5";
 
   if (done) {
     return (
-      <section aria-label="Bet placed" role="status" className={cn("flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-neon p-4 text-black md:p-5", className)}>
-        <CheckCircle2 className="h-10 w-10 shrink-0" strokeWidth={2.2} aria-hidden />
-        <div className="min-w-[240px] flex-1">
-          <p className="font-display text-xl font-extrabold leading-tight md:text-2xl">Bet placed: {yn(done.side)}, <span className="tabular">{fmtUSD2(done.amount)}</span> USDC</p>
-          <p className="mt-0.5 text-[15px] leading-snug">You get <b className="tabular">{fmtUSD2(done.back)}</b> USDC if the answer is {yn(done.side)}. The result comes when the streamer posts it.</p>
-        </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setDone(null)} className="h-11 rounded-full px-5 text-sm font-semibold ring-2 ring-inset ring-black hover:bg-black/10">Bet again</button>
-          <Link to="/my-predictions" className="grid h-11 place-items-center rounded-full bg-black px-5 text-sm font-semibold text-white hover:bg-black/85">See my bets</Link>
+      <section aria-label="Bet placed" role="status" className={box}>
+        <span aria-hidden className="block h-[3px] bg-lime" />
+        <div className={cn(pad, "flex flex-wrap items-center gap-x-4 gap-y-3")}>
+          <CheckCircle2 className="h-8 w-8 shrink-0 text-neon" strokeWidth={1.5} aria-hidden />
+          <div className="min-w-[220px] flex-1">
+            <p className="font-display text-xl font-semibold leading-7 text-neon">Bet placed: {yn(done.side)}, <span className="font-mono tabular">{fmtUSD2(done.amount)}</span> USDC</p>
+            <p className="text-sm leading-5 text-label"><span className="font-mono tabular text-foreground">{fmtUSD2(done.back)}</span> USDC back if it’s {yn(done.side)}. The streamer posts the result.</p>
+          </div>
+          <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+            <Button variant="outline" onClick={() => setDone(null)}>Bet again</Button>
+            <Button asChild variant="secondary"><Link to="/my-predictions">My bets</Link></Button>
+          </div>
         </div>
       </section>
     );
@@ -217,16 +222,16 @@ export function BetDock({ handle, className }: { handle: string; className?: str
     const waiting = markets.filter((x) => x.handle === handle && x.status !== "open" && mineAll.some((p) => p.marketId === x.id) && ["result", "challenge", "held"].includes(stageOf(x))).sort((a, b) => closedAt(b) - closedAt(a))[0];
     if (waiting) {
       return (
-        <section aria-label="Your bet on this stream" className={box}>
-          <p className="font-display text-lg font-bold leading-snug">{waiting.question}</p>
+        <section aria-label="Your bet on this stream" className={cn(box, pad)}>
+          <p className="font-display text-lg font-semibold leading-snug">{waiting.question}</p>
           <div className="mt-1.5 space-y-0.5">{mineAll.filter((p) => p.marketId === waiting.id).map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><MyLine m={waiting} p={p} /></Link>)}</div>
         </section>
       );
     }
     return (
-      <section aria-label="Bets on this stream" className={cn(box, "flex flex-wrap items-center justify-between gap-3")}>
-        <p className="text-label">No open bet on this stream right now.</p>
-        <Link to="/markets" className="text-sm font-semibold underline underline-offset-4 hover:text-neon">Streams with an open bet</Link>
+      <section aria-label="Bets on this stream" className={cn(box, pad, "flex flex-wrap items-center justify-between gap-3 text-sm")}>
+        <p className="text-label">No open bet on this stream</p>
+        <Link to="/markets" className="font-medium underline underline-offset-4 hover:text-label">See open bets</Link>
       </section>
     );
   }
@@ -242,80 +247,87 @@ export function BetDock({ handle, className }: { handle: string; className?: str
     setSide(null);
   });
   return (
-    <section aria-label="Bet on this stream" className={cn(box, "flex flex-col gap-3.5")}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="min-w-0 font-display text-xl font-bold leading-snug text-balance md:text-2xl">{m.question}</h2>
-        <p className="whitespace-nowrap text-sm text-label">
-          <span role="timer" className={cn("tabular", secs <= 30 && "font-semibold text-warn")}>closes in {timeLeft(secs)}</span> · {m.predictors} bets
-          {open.length > 1 && <button type="button" onClick={() => { setQid(open[(at + 1) % open.length].id); setSide(null); }} className="ml-3 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground hover:bg-surface">Next bet · {at + 1} of {open.length}</button>}
-        </p>
-      </div>
-      <div role="radiogroup" aria-label="Pick a side" className="grid grid-cols-2 gap-2.5">
-        {(["YES", "NO"] as Side[]).map((sd) => {
-          const on = side === sd, yes = sd === "YES";
-          return (
-            <button key={sd} type="button" role="radio" aria-checked={on} onClick={() => guard(() => setSide(sd))}
-              className={cn("flex h-14 items-center justify-between rounded-xl px-4 text-lg font-bold transition-colors md:px-5",
-                yes ? (on ? "bg-yes-fill text-yes-ink" : "bg-yes-tint text-yes hover:bg-yes/25") : on ? "bg-no-fill text-no-ink" : "bg-no-tint text-no hover:bg-no/25")}>
-              <span>{yn(sd)}</span><span className="text-base font-medium tabular">pays ×{multiplier(m, sd).toFixed(2)}</span>
-            </button>
-          );
-        })}
-      </div>
-      {side && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Stake in USDC" className="flex items-center gap-2">
-            {[5, 10, 25, 50].map((a) => (
-              <button key={a} type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}
-                className={cn("h-12 w-14 rounded-xl text-base font-semibold tabular transition-colors md:w-[72px]", amount === a ? "bg-foreground text-background" : "bg-secondary hover:bg-surface")}>{a}</button>
-            ))}
-            <span className="text-sm text-muted-foreground">USDC</span>
+    <section aria-label="Bet on this stream" className={box}>
+      <ClosingLine m={m} />
+      <div className={cn(pad, "space-y-3")}>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-[220px] flex-1">
+            <h2 className="font-display text-lg font-semibold leading-6 text-balance md:text-xl md:leading-7">{m.question}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm leading-5 text-label">
+              <span role="timer" className={cn(secs <= 30 && "text-warn")}>Closes in <span className="font-mono tabular">{timeLeft(secs)}</span></span>
+              <span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(m.predictors)}</span> bets</span>
+              {open.length > 1 && <><span aria-hidden>·</span><button type="button" onClick={() => { setQid(open[(at + 1) % open.length].id); setSide(null); }} className="font-medium text-foreground underline-offset-4 hover:underline">Next bet ({at + 1} of {open.length})</button></>}
+            </p>
           </div>
-          <button type="button" onClick={place} className="ml-auto h-12 flex-1 whitespace-nowrap rounded-full bg-neon px-6 text-base font-bold text-black hover:brightness-95 sm:flex-none">
-            {amount > balance ? "Add funds to bet" : <>Bet {yn(side)} · win <span className="tabular">{fmtUSD2(win)}</span> USDC</>}
-          </button>
+          <div role="radiogroup" aria-label="Pick a side" className="grid w-full grid-cols-2 gap-2 sm:w-[344px]">
+            {(["YES", "NO"] as Side[]).map((sd) => {
+              const on = side === sd, yes = sd === "YES";
+              return (
+                <button key={sd} type="button" role="radio" aria-checked={on} onClick={() => guard(() => setSide(sd))}
+                  className={cn("flex h-12 items-center justify-between rounded-lg px-4 text-base font-semibold transition-[background-color,transform] active:scale-[0.98]",
+                    yes ? (on ? "bg-yes-fill text-yes-ink" : "bg-yes-tint text-yes hover:bg-yes/25") : on ? "bg-no-fill text-no-ink" : "bg-no-tint text-no hover:bg-no/25")}>
+                  <span>{yn(sd)}</span><span className="text-sm font-normal">pays <Odds m={m} side={sd} /></span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      )}
-      {mine.length > 0 && (
-        <div className="space-y-0.5 text-sm">
-          {mine.map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><span className="text-muted-foreground">Your bet: </span><MyLine m={m} p={p} className="inline" /></Link>)}
-        </div>
-      )}
+        {side && (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-3">
+            <div role="group" aria-label="Stake in USDC" className="flex items-center gap-2 max-sm:w-full">
+              {[5, 10, 25, 50].map((a) => (
+                <button key={a} type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}
+                  className={cn("h-11 w-14 rounded-lg font-mono text-sm tabular transition-colors max-sm:flex-1", amount === a ? "bg-foreground text-background" : "bg-secondary hover:bg-accent")}>{a}</button>
+              ))}
+              <span className="text-sm text-muted-foreground">USDC</span>
+            </div>
+            <Button size="lg" onClick={place} className="w-full px-4 sm:w-[344px]">
+              {amount > balance ? "Add funds to bet" : <>Bet {yn(side)}, win <span className="font-mono tabular">{fmtUSD2(win)}</span> USDC</>}
+            </Button>
+          </div>
+        )}
+        {mine.length > 0 && (
+          <div className="space-y-1 text-sm">
+            {mine.map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><span className="text-muted-foreground">Your bet: </span><MyLine m={m} p={p} className="inline" /></Link>)}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
 /**
- * "Open bets right now": one row per open question across all live streams, soonest to close first.
+ * Open bets: one dense row per open question across all live streams, soonest to close first.
  * The row opens the stream; Yes / No open it with that side already picked in the bet dock.
- * Used on Home (under the hero) and as the whole of /markets.
+ * Used on Home (under the live streams) and as the whole of /markets.
  */
 export function OpenBetsList({ limit, exclude }: { limit?: number; exclude?: string }) {
   const { markets, positions, user } = useStore();
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
   const open = markets.filter((m) => m.status === "open" && m.handle !== exclude && m.handle !== user?.channel).sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0)).slice(0, limit);
-  if (!open.length) return <p className="rounded-2xl bg-card p-5 text-label">No open bets this minute. Streams ask new questions all the time, check back shortly.</p>;
+  if (!open.length) return <p className="border-y py-5 text-label">No open bets this minute. Streams ask new ones all the time.</p>;
   return (
-    <ul className="grid gap-2">
+    <ul className="divide-y border-y">
       {open.map((m) => {
         const st = streamerByHandle(m.handle);
         const mine = user ? positions.filter((p) => p.marketId === m.id && p.tx !== "failed").length : 0;
         const secs = m.secondsLeft ?? 0;
+        const side = "flex h-10 items-center justify-between rounded-md px-3 text-sm font-semibold transition-colors sm:h-9";
         return (
-          <li key={m.id} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-2xl bg-card p-3.5 sm:grid-cols-[minmax(0,1fr)_auto] md:px-5">
+          <li key={m.id} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-3 py-3 sm:grid-cols-[minmax(0,1fr)_224px]">
             <Link to={`/${m.handle}`} className="group flex min-w-0 items-center gap-3">
-              {st && <ChannelAvatar s={st} size={40} ring={false} />}
+              {st && <ChannelAvatar s={st} size={32} ring={false} />}
               <span className="min-w-0">
-                <span className="line-clamp-2 font-display text-[17px] font-bold leading-snug group-hover:underline">{m.question}</span>
-                <span className="block truncate text-sm text-label">
-                  {st?.name ?? m.handle} · <span className={cn("tabular", secs <= 30 && "text-warn")}>closes in {timeLeft(secs)}</span>{mine > 0 && <> · <span className="text-foreground">you bet</span></>}
+                <span className="line-clamp-2 font-medium leading-5 group-hover:underline">{m.question}</span>
+                <span className="mt-0.5 block truncate text-sm leading-5 text-muted-foreground">
+                  {st?.name ?? m.handle} · <span className={cn(secs <= 30 && "text-warn")}>closes in <span className="font-mono text-xs tabular">{timeLeft(secs)}</span></span>{mine > 0 && <span className="text-foreground"> · you bet</span>}
                 </span>
               </span>
             </Link>
-            <div className="grid grid-cols-2 gap-2 sm:w-[280px]">
-              <Link to={`/${m.handle}?side=yes`} className="flex h-11 items-center justify-between rounded-xl bg-yes-tint px-3.5 font-bold text-yes hover:bg-yes/25"><span>Yes</span><span className="text-sm font-medium tabular">×{multiplier(m, "YES").toFixed(2)}</span></Link>
-              <Link to={`/${m.handle}?side=no`} className="flex h-11 items-center justify-between rounded-xl bg-no-tint px-3.5 font-bold text-no hover:bg-no/25"><span>No</span><span className="text-sm font-medium tabular">×{multiplier(m, "NO").toFixed(2)}</span></Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to={`/${m.handle}?side=yes`} className={cn(side, "bg-yes-tint text-yes hover:bg-yes/25")}>Yes <Odds m={m} side="YES" className="text-xs" /></Link>
+              <Link to={`/${m.handle}?side=no`} className={cn(side, "bg-no-tint text-no hover:bg-no/25")}>No <Odds m={m} side="NO" className="text-xs" /></Link>
             </div>
           </li>
         );

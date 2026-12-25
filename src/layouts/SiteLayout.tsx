@@ -50,7 +50,7 @@ function CategoriesMenu() {
                   <li key={c.slug}>
                     <Link to={`/category/${c.slug}`} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-secondary">
                       <span className="truncate">{c.name}</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">{compact(categoryStats(c.slug).viewers)}</span>
+                      <span className="font-mono text-xs tabular text-muted-foreground">{compact(categoryStats(c.slug).viewers)}</span>
                     </Link>
                   </li>
                 ))}
@@ -87,13 +87,13 @@ function BalancePill({ balance, onAdd }: { balance: number; onAdd: () => void })
     return () => cancelAnimationFrame(raf);
   }, [balance]);
   return (
-    <span className="inline-flex h-9 items-center rounded-full border bg-surface text-sm">
-      <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-full pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet`}>
+    <span className="inline-flex h-9 items-center rounded-lg border text-sm">
+      <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-lg pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet`}>
         <Wallet className="h-4 w-4 text-label sm:hidden" aria-hidden />
-        <span key={flash} className={cn("rounded font-mono font-bold tabular sm:px-1", flash > 0 && "flash")}>{fmtUSD2(shown)}</span>
+        <span key={flash} className={cn("rounded font-mono font-semibold tabular sm:px-1", flash > 0 && "flash")}>{fmtUSD2(shown)}</span>
         <span className="hidden text-xs text-label sm:inline">USDC</span>
       </Link>
-      <button onClick={onAdd} className="hidden h-full w-9 place-items-center rounded-r-full border-l hover:bg-secondary sm:grid" aria-label="Add funds"><Plus className="h-4 w-4" /></button>
+      <button onClick={onAdd} className="hidden h-full w-9 place-items-center rounded-r-lg border-l hover:bg-secondary sm:grid" aria-label="Add funds"><Plus className="h-4 w-4" /></button>
     </span>
   );
 }
@@ -111,7 +111,7 @@ function SearchBox({ className }: { className?: string }) {
       }}
     >
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search channels, categories, predictions" aria-label="Search" className="h-10 rounded-full bg-surface pl-9" />
+      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" className="h-10 border-transparent bg-surface-2 pl-9 hover:border-input" />
     </form>
   );
 }
@@ -182,7 +182,7 @@ function AccountMenu() {
         {user.role === "creator" && <DropdownMenuItem onSelect={() => nav("/studio")}><Clapperboard /> Creator Studio</DropdownMenuItem>}
         {user.role === "admin" && <DropdownMenuItem onSelect={() => nav("/admin")}><Shield /> Admin console</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => nav("/wallet")}><Wallet /> Wallet</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => nav("/my-predictions")}><Trophy /> My predictions</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav("/my-predictions")}><Trophy /> My bets</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/history")}><History /> Watch history</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/settings")}><Settings /> Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/support")}><LifeBuoy /> Help &amp; support</DropdownMenuItem>
@@ -206,45 +206,70 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
 
   const Row = ({ s }: { s: (typeof streamers)[number] }) => (
     <li>
-      <NavLink to={`/${s.handle}`} onClick={onNavigate} className={({ isActive }) => cn("flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-secondary", isActive && "bg-secondary")}>
-        <ChannelAvatar s={s} size={28} ring={false} className={cn(!s.live && "opacity-60")} />
-        <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-sm font-semibold", !s.live && "text-muted-foreground")}>{s.name}</span>
-          <span className={cn("block truncate text-xs", betOpen.has(s.handle) ? "font-semibold text-neon" : "text-muted-foreground")}>{betOpen.has(s.handle) ? "Bet open" : s.live ? categories.find((c) => c.slug === s.category)?.name : "Offline"}</span>
-        </span>
-        {s.live && <span className="flex items-center gap-1 font-mono text-[11px] text-label"><span className="h-1.5 w-1.5 rounded-full bg-live" />{compact(s.viewers)}</span>}
+      <NavLink to={`/${s.handle}`} onClick={onNavigate} className={({ isActive }) => cn("flex h-9 items-center gap-3 rounded-md px-2 max-lg:h-11", isActive ? "bg-secondary" : "hover:bg-secondary/60")}>
+        <ChannelAvatar s={s} size={24} ring={false} className={cn(!s.live && "opacity-50")} />
+        <span className={cn("min-w-0 flex-1 truncate", s.live ? "text-foreground" : "text-muted-foreground")}>{s.name}</span>
+        <span className={cn("text-xs text-muted-foreground", s.live && "font-mono tabular")}>{s.live ? compact(s.viewers) : "Offline"}</span>
       </NavLink>
     </li>
   );
+  const h = "mb-2 px-2 text-xs font-medium text-muted-foreground";
+  const more = "mt-1 h-8 px-2 text-xs font-medium text-muted-foreground hover:text-foreground";
 
   return (
     <nav aria-label="Channels and categories" className="flex flex-col gap-6 text-sm">
       {user && followed.length > 0 && (
         <section>
-          <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">Followed channels</h2>
+          <h2 className={h}>Following</h2>
           <ul className="space-y-0.5">{followed.slice(0, moreFollowed ? 20 : 6).map((s) => <Row key={s.handle} s={s} />)}</ul>
-          {followed.length > 6 && <button onClick={() => setMoreFollowed((v) => !v)} className="mt-1 px-2 text-xs font-semibold text-label hover:text-foreground">{moreFollowed ? "Show less" : `Show ${followed.length - 6} more`}</button>}
+          {followed.length > 6 && <button onClick={() => setMoreFollowed((v) => !v)} className={more}>{moreFollowed ? "Show less" : `Show ${followed.length - 6} more`}</button>}
         </section>
       )}
       <section>
-        <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">{user && followed.length > 0 ? "Recommended live" : "Live channels"}</h2>
+        <h2 className={h}>Live now</h2>
         <ul className="space-y-0.5">{recommended.slice(0, moreLive ? 12 : 5).map((s) => <Row key={s.handle} s={s} />)}</ul>
-        <button onClick={() => setMoreLive((v) => !v)} className="mt-1 px-2 text-xs font-semibold text-label hover:text-foreground">{moreLive ? "Show less" : "Show more"}</button>
+        <button onClick={() => setMoreLive((v) => !v)} className={more}>{moreLive ? "Show less" : "Show more"}</button>
       </section>
       {showCats && <section>
-        <h2 className="mb-1.5 px-2 text-xs font-semibold text-muted-foreground">Categories</h2>
+        <h2 className={h}>Categories</h2>
         <ul className="space-y-0.5">
           {topCats.map((c) => (
             <li key={c.slug}>
-              <NavLink to={`/category/${c.slug}`} onClick={onNavigate} className={({ isActive }) => cn("flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-secondary", isActive && "bg-secondary")}>
+              <NavLink to={`/category/${c.slug}`} onClick={onNavigate} className={({ isActive }) => cn("flex h-9 items-center justify-between gap-2 rounded-md px-2 hover:bg-secondary/60", isActive && "bg-secondary")}>
                 <span className="truncate">{c.name}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">{compact(categoryStats(c.slug).viewers)}</span>
+                <span className="font-mono text-xs tabular text-muted-foreground">{compact(categoryStats(c.slug).viewers)}</span>
               </NavLink>
             </li>
           ))}
-          <li><Link to="/browse?tab=categories" onClick={onNavigate} className="flex items-center gap-2 rounded-lg px-2 py-1.5 font-semibold hover:bg-secondary"><Compass className="h-4 w-4" /> All 20 categories</Link></li>
+          <li><Link to="/browse?tab=categories" onClick={onNavigate} className="flex h-9 items-center rounded-md px-2 text-label hover:bg-secondary/60 hover:text-foreground">All 20</Link></li>
         </ul>
       </section>}
+    </nav>
+  );
+}
+
+/**
+ * On a stream page the left menu shrinks to a rail of faces so the video gets the width.
+ * The full menu is one tap away behind the menu button. Followed live channels first, then the rest.
+ */
+function SlimNav() {
+  const { user, follows } = useStore();
+  const mine = new Set(user ? follows[user.id] ?? [] : []);
+  const live = streamers.filter((s) => s.live).sort((a, b) => b.viewers - a.viewers);
+  const Face = ({ s }: { s: (typeof streamers)[number] }) => (
+    <li>
+      <NavLink to={`/${s.handle}`} title={`${s.name} · ${compact(s.viewers)} watching`} aria-label={`${s.name}, ${compact(s.viewers)} watching`}
+        className={({ isActive }) => cn("grid h-11 w-11 place-items-center rounded-lg", isActive ? "bg-accent" : "opacity-80 hover:bg-secondary hover:opacity-100")}>
+        <ChannelAvatar s={s} size={32} ring={false} />
+      </NavLink>
+    </li>
+  );
+  const a = live.filter((s) => mine.has(s.handle)), b = live.filter((s) => !mine.has(s.handle));
+  return (
+    <nav aria-label="Live channels" className="flex flex-col items-center">
+      <ul className="space-y-1">{a.map((s) => <Face key={s.handle} s={s} />)}</ul>
+      {a.length > 0 && <span className="my-3 h-px w-8 bg-border" aria-hidden />}
+      <ul className="space-y-1">{b.map((s) => <Face key={s.handle} s={s} />)}</ul>
     </nav>
   );
 }
@@ -256,13 +281,14 @@ export default function SiteLayout() {
   const auth = useAuthDialog();
   const walletUI = useWalletUI();
   const loc = useLocation();
+  const onStream = !!streamerByHandle(loc.pathname.slice(1));
   React.useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
 
   return (
     <div className="min-h-screen bg-background">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-lime focus:px-3 focus:py-2 focus:text-lime-ink">Skip to content</a>
       <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-2 min-[360px]:gap-3 min-[360px]:px-3 md:h-16 md:px-5">
-        <Button variant="ghost" size="icon" className="relative lg:hidden" aria-label={user && unread ? `Open menu, ${unread} unread notifications` : "Open menu"} onClick={() => setMenuOpen(true)}>
+        <Button variant="ghost" size="icon" className={cn("relative", !onStream && "lg:hidden")} aria-label={user && unread ? `Open menu, ${unread} unread notifications` : "Open menu"} onClick={() => setMenuOpen(true)}>
           <Menu className="h-5 w-5" />
           {user && unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-live md:hidden" aria-hidden />}
         </Button>
@@ -282,7 +308,7 @@ export default function SiteLayout() {
               <BalancePill balance={balance} onAdd={() => walletUI.open("add")} />
               {/* Phones keep only search, wallet and avatar; notifications live in the menu, theme in Settings. */}
               <span className="hidden md:contents"><ThemeToggle /><NotificationsMenu /></span>
-              <Button asChild variant="ghost" size="icon" aria-label="Messages" className="hidden sm:inline-flex"><Link to="/messages"><MessageSquare className="h-5 w-5" /></Link></Button>
+              <Button asChild variant="ghost" size="icon" aria-label="Messages" className="hidden lg:inline-flex"><Link to="/messages"><MessageSquare className="h-5 w-5" /></Link></Button>
               <AccountMenu />
             </>
           ) : (
@@ -298,8 +324,8 @@ export default function SiteLayout() {
       </header>
 
       <div className="flex">
-        <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-64 shrink-0 overflow-y-auto border-r px-3 py-5 lg:block">
-          <SideNav />
+        <aside className={cn("sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto border-r py-5 lg:block", onStream ? "w-[72px] [scrollbar-width:none]" : "w-60 px-3")}>
+          {onStream ? <SlimNav /> : <SideNav />}
         </aside>
         {/* Phone menu: full-screen sheet, large rows, account action pinned at the bottom. */}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -308,7 +334,7 @@ export default function SiteLayout() {
             <div className="flex h-16 shrink-0 items-center border-b px-4"><Link to="/" onClick={() => setMenuOpen(false)}><Logo size={28} /></Link></div>
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <ul className="border-b pb-3">
-                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Open bets" }, ...(user ? [{ to: "/my-predictions", label: "My bets" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How payouts work" }].map((l) => (
+                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Open bets" }, ...(user ? [{ to: "/my-predictions", label: "My bets" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How it works" }].map((l) => (
                   <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>

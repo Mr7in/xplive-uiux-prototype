@@ -6,7 +6,7 @@ import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
 import { groupOf, useMyRows } from "@/components/myPredictions";
 import { at, when } from "@/lib/ledger";
-import { EmptyState, PageHeader } from "@/components/xp";
+import { EmptyState, PageTitle } from "@/components/xp";
 import { NetworkChip, TxLink, useWalletUI } from "@/components/WalletDialogs";
 import { Tabs, TabsContent, TabsList, TabsTrigger, PillTabsList, PillTabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -88,9 +88,9 @@ export default function Wallet() {
     const posId = t.marketId && posIds.has(t.id.slice(2)) ? t.id.slice(2) : null;
     return (
       <li>
-        <Link to={posId ? `/predictions/${posId}` : `/tx/${t.txHash}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-4 py-3 text-sm hover:bg-secondary/40 md:grid-cols-[120px_minmax(0,1fr)_auto]">
+        <Link to={posId ? `/predictions/${posId}` : `/tx/${t.txHash}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3 text-sm hover:bg-secondary/40 md:grid-cols-[120px_minmax(0,1fr)_auto]">
           <span className="hidden text-muted-foreground md:block">{t.state === "pending" ? <span className="inline-flex items-center gap-1.5 text-warn"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Pending</span> : when(at(t.minsAgo, t.at))}</span>
-          <span className="min-w-0 truncate">{what(t.label)}{t.state === "failed" && <span className="ml-2 text-coral-soft">Failed</span>}<span className="block text-xs text-muted-foreground md:hidden">{t.state === "pending" ? "Pending" : when(at(t.minsAgo, t.at))}</span></span>
+          <span className="min-w-0"><span className="line-clamp-2 md:line-clamp-1">{what(t.label)}{t.state === "failed" && <span className="ml-2 text-coral-soft">Failed</span>}</span><span className="block text-xs text-muted-foreground md:hidden">{t.state === "pending" ? "Pending" : when(at(t.minsAgo, t.at))}</span></span>
           <span className={cn("text-right font-mono tabular", t.state === "failed" ? "text-muted-foreground line-through" : t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : "−"}{fmtUSD2(Math.abs(t.amount))}</span>
         </Link>
       </li>
@@ -99,12 +99,12 @@ export default function Wallet() {
 
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
-      <PageHeader title="Wallet" />
+      <PageTitle title="Wallet" />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <p className="font-mono text-5xl font-bold tabular">{fmtUSD2(balance)} <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
-          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "bet" : "bets"} →</Link>}
+          <p className="font-mono text-5xl font-normal tracking-tight tabular">{fmtUSD2(balance)} <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
+          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "bet" : "bets"}</Link>}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="lg" onClick={() => ui.open("withdraw")}>Withdraw</Button>
@@ -114,19 +114,19 @@ export default function Wallet() {
 
       {pending.length > 0 && (
         <section className="mt-10" aria-labelledby="pend-h">
-          <h2 id="pend-h" className="mb-3 font-display text-xl font-bold">Pending</h2>
-          <ul className="divide-y overflow-hidden rounded-xl border border-warn/40">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
+          <h2 id="pend-h" className="mb-3 font-display text-xl font-semibold">Pending</h2>
+          <ul className="divide-y overflow-hidden border-y border-warn/40">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
         </section>
       )}
 
       <section className="mt-10" aria-labelledby="tx-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tx-h" className="font-display text-xl font-bold">History</h2>
+          <h2 id="tx-h" className="font-display text-xl font-semibold">History</h2>
           <Tabs value={kind} onValueChange={setKind}><PillTabsList>{[["all", "All"], ["funding", "Deposits and withdrawals"], ["predictions", "Bets"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
         </div>
         {history.length
-          ? <ul className="divide-y overflow-hidden rounded-xl border">{history.map((t) => <Row key={t.id} t={t} />)}</ul>
-          : <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{transfers.length ? "Nothing here." : "No transactions yet. Add funds to start."}</p>}
+          ? <ul className="divide-y border-y">{history.map((t) => <Row key={t.id} t={t} />)}</ul>
+          : <p className="border-y py-8 text-sm text-muted-foreground">{transfers.length ? "Nothing here." : "No transactions yet. Add funds to start."}</p>}
       </section>
 
       {/* Rarely needed things, kept out of the way. */}

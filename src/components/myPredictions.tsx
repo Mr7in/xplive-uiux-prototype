@@ -41,15 +41,15 @@ export function statusText({ p, m, o }: Row): { label: string; sub: string; tone
   if (p.tx === "submitting" || p.tx === "recorded") return { label: p.tx === "submitting" ? "Submitting" : "Recorded", sub: "Confirming on Polygon" };
   switch (o.key) {
     case "failed": return { label: "Not placed", sub: "Nothing left your wallet", tone: "muted" };
-    case "open": return { label: "Answers open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
-    case "awaiting": return { label: `Waiting for ${creator}'s result`, sub: `Answers closed ${inline(closedAt(m))} · result due by ${clock(resultDue(m))}` };
+    case "open": return { label: "Bet open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
+    case "awaiting": return { label: `Waiting for ${creator}'s result`, sub: `Bet closed ${inline(closedAt(m))} · result due by ${clock(resultDue(m))}` };
     case "challenge": return m.outcome === p.side
       ? { label: "Winning", sub: `Final in ${span(challengeEnds(m) - Date.now())}, if the result stands`, tone: "neon" }
       : { label: "Losing", sub: `Result ${m.outcome} · final in ${span(challengeEnds(m) - Date.now())}`, tone: "muted" };
     case "held": return { label: "Under review", sub: "A challenge is being reviewed", tone: "warn" };
     case "won": return { label: "Won", sub: `Paid to your wallet ${inline(paidAt(m)!)}`, tone: "neon" };
     case "lost": return { label: "Lost", sub: `Result was ${m.outcome}`, tone: "muted" };
-    case "refunded": return { label: "Refunded", sub: "Question voided · stake back in your wallet" };
+    case "refunded": return { label: "Refunded", sub: "Bet cancelled · stake back in your wallet" };
     default: return { label: o.label, sub: o.line };
   }
 }
@@ -68,7 +68,7 @@ function MoneyCell({ p, m, o }: Row) {
 function Money({ v, k, neon, muted }: { v: string; k: string; neon?: boolean; muted?: boolean }) {
   return (
     <span className="block text-right">
-      <span className={cn("block font-mono text-base font-bold tabular", neon && "text-neon", muted && "text-muted-foreground")}>{v}</span>
+      <span className={cn("block font-mono text-base font-semibold tabular", neon && "text-neon", muted && "text-muted-foreground")}>{v}</span>
       {k && <span className="block text-xs text-muted-foreground">{k}</span>}
     </span>
   );
@@ -78,10 +78,10 @@ function Money({ v, k, neon, muted }: { v: string; k: string; neon?: boolean; mu
 export function whereIsMyMoney({ p, m, o }: Row): string {
   const creator = streamerByHandle(m.handle)?.name ?? m.handle;
   const stake = fmtUSDC(p.amount);
-  if (o.key === "failed") return `This prediction was not placed. Your ${stake} never left your wallet.`;
-  if (p.tx === "submitting" || p.tx === "recorded") return `Your ${stake} is on its way into the question's pool. This takes a few seconds.`;
+  if (o.key === "failed") return `This bet was not placed. Your ${stake} never left your wallet.`;
+  if (p.tx === "submitting" || p.tx === "recorded") return `Your ${stake} is on its way into the pool. This takes a few seconds.`;
   switch (o.key) {
-    case "open": return `Your ${stake} is in the question's pool until the result. It can't be taken back once placed.`;
+    case "open": return `Your ${stake} is in the pool until the result. It can't be taken back once placed.`;
     case "awaiting": return `Your ${stake} is locked in the pool. ${creator} posts the result next. If there is no result by ${clock(resultDue(m))}, everyone is refunded.`;
     case "challenge": return m.outcome === p.side
       ? `${creator} posted ${m.outcome}, your pick. ${fmtUSDC(o.back)} is paid to your wallet at ${clock(challengeEnds(m))}, in ${span(challengeEnds(m) - Date.now())}, unless someone challenges the result.`
@@ -89,7 +89,7 @@ export function whereIsMyMoney({ p, m, o }: Row): string {
     case "held": return `Your ${stake} stays in the pool while an admin reviews a challenge. Nobody is paid until they decide.`;
     case "won": return `${fmtUSDC(o.back)} was paid to your xp.live wallet ${inline(paidAt(m)!)}. You can use it or withdraw it.`;
     case "lost": return `The result was ${m.outcome}, so your ${stake} went to the people who picked ${m.outcome}.`;
-    case "refunded": return `The question was voided. Your ${stake} went back to your xp.live wallet.`;
+    case "refunded": return `The bet was cancelled. Your ${stake} went back to your xp.live wallet.`;
     default: return o.line;
   }
 }
@@ -125,7 +125,7 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
   const net = done.reduce((a, r) => a + (r.o.key === "won" ? r.o.back - r.p.amount : r.o.key === "lost" ? -r.p.amount : 0), 0);
 
   if (!rows.length) {
-    return <EmptyState icon={Trophy} title="No bets yet" body="Open a live stream and answer a question in chat." action={<Button asChild><Link to="/markets">See open questions</Link></Button>} />;
+    return <EmptyState icon={Trophy} title="No bets yet" body="Pick Yes or No under any live stream." action={<Button asChild><Link to="/markets">See open bets</Link></Button>} />;
   }
   return (
     <>
@@ -135,14 +135,14 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
           : <>Won and lost so far: <b className={cn("font-mono tabular", net > 0 ? "text-neon" : "text-foreground")}>{net >= 0 ? "+" : "−"}{fmtUSD2(Math.abs(net))}</b> USDC</>}
       </p>
       <Tabs value={view} onValueChange={(v) => onGroup(v as View)} className="mt-5">
-        <PillTabsList aria-label="My predictions">
+        <PillTabsList aria-label="My bets">
           <PillTabsTrigger value="active">Active <span className="ml-1.5 font-mono text-xs tabular opacity-70">{active.length}</span></PillTabsTrigger>
           <PillTabsTrigger value="done">Finished <span className="ml-1.5 font-mono text-xs tabular opacity-70">{done.length}</span></PillTabsTrigger>
         </PillTabsList>
       </Tabs>
       <div className="mt-4">
         {list.length
-          ? <ul className="divide-y overflow-hidden rounded-xl border">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
+          ? <ul className="divide-y border-y">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
           : <EmptyState icon={Trophy} title={view === "active" ? "No active bets" : "Nothing finished yet"} />}
       </div>
     </>
@@ -172,20 +172,20 @@ function PredictionRow({ r }: { r: Row }) {
   const losing = o.key === "lost" || (o.key === "challenge" && m.outcome !== p.side);
   return (
     <li>
-      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 px-4 py-3.5 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_190px_150px]">
-        <span className="flex min-w-0 items-center gap-3">
+      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_192px_160px] md:gap-x-6">
+        <span className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
           {s && <ChannelAvatar s={s} size={32} ring={false} className="shrink-0" />}
           <span className="min-w-0">
-            <span className="block truncate font-semibold leading-snug">{m.question}</span>
+            <span className="line-clamp-2 font-medium leading-5">{m.question}</span>
             <span className="block text-xs text-muted-foreground">{s?.name}</span>
           </span>
         </span>
-        <span className={cn("col-start-1 row-start-2 flex items-center gap-1.5 pl-11 text-sm md:col-start-auto md:row-start-auto md:pl-0", st.tone === "neon" ? "font-semibold text-neon" : st.tone === "warn" ? "text-warn" : st.tone === "muted" ? "text-muted-foreground" : "text-label")}>
+        <span className={cn("flex items-center gap-2 pl-11 text-sm md:pl-0", st.tone === "neon" ? "font-semibold text-neon" : st.tone === "warn" ? "text-warn" : st.tone === "muted" ? "text-muted-foreground" : "text-label")}>
           {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.label}
         </span>
-        <span className="row-span-2 text-right font-mono text-sm tabular md:row-span-1">
+        <span className="text-right font-mono text-sm tabular">
           {o.key === "failed" ? <span className="text-muted-foreground">–</span>
-            : o.key === "won" ? <b className="text-base text-neon">+{fmtUSD2(o.back - p.amount)}</b>
+            : o.key === "won" ? <b className="text-neon">+{fmtUSD2(o.back - p.amount)}</b>
             : losing ? <span className="text-muted-foreground">−{fmtUSD2(p.amount)}</span>
             : o.key === "refunded" ? <span>{fmtUSD2(p.amount)}</span>
             : <><span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span> {fmtUSD2(p.amount)} <span className="text-muted-foreground">→</span> <b>{fmtUSD2(o.back)}</b></>}

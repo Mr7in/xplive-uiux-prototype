@@ -4,7 +4,7 @@ import { Bell, Check } from "lucide-react";
 import { usePageMeta } from "@/lib/meta";
 import { useNotifications } from "@/layouts/SiteLayout";
 import { useCreatorTasks } from "@/components/creatorTasks";
-import { PageHeader, EmptyState } from "@/components/xp";
+import { PageTitle, EmptyState } from "@/components/xp";
 import { Button } from "@/components/ui/button";
 import { Tabs, PillTabsList, PillTabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export default function Notifications() {
   const list = all.filter((n) => kind === "All" || n.kind === kind);
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-      <PageHeader title="Notifications" actions={<><Button variant="secondary" size="sm" onClick={() => setRead(true)}><Check /> Mark all read</Button><Button asChild variant="ghost" size="sm"><Link to="/settings?tab=notifications">Settings</Link></Button></>} />
+      <PageTitle title="Notifications" actions={<><Button variant="secondary" size="sm" onClick={() => setRead(true)}><Check /> Mark all read</Button><Button asChild variant="ghost" size="sm"><Link to="/settings?tab=notifications">Settings</Link></Button></>} />
       <Tabs value={kind} onValueChange={setKind} className="mt-6"><PillTabsList>{kinds.map((k) => <PillTabsTrigger key={k} value={k}>{k}</PillTabsTrigger>)}</PillTabsList></Tabs>
       {list.length ? (
         <ul className="mt-5 divide-y rounded-xl border">

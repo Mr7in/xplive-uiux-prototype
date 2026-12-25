@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
-import { PageHeader } from "@/components/xp";
+import { PageTitle } from "@/components/xp";
 import { ThemeSegmented } from "@/lib/theme";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,7 @@ export default function Settings() {
   const tab = params.get("tab") ?? "profile";
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 md:px-8">
-      <PageHeader title="Settings" />
+      <PageTitle title="Settings" />
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v })} className="mt-6">
         <TabsList>
           {[["profile", "Profile"], ["security", "Security"], ["notifications", "Notifications"], ["privacy", "Privacy"], ["limits", "Play limits"], ["chat", "Chat & viewing"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
@@ -64,10 +64,10 @@ export default function Settings() {
         <TabsContent value="notifications">
           <Card><CardContent className="pt-5">
             <ToggleRow title="Followed channel goes live" body="Grouped: at most one alert per channel per day." defaultChecked />
-            <ToggleRow title="A followed channel asks a question" defaultChecked />
-            <ToggleRow title="My prediction settles" body="Won, lost or returned." defaultChecked />
+            <ToggleRow title="A followed channel opens a bet" defaultChecked />
+            <ToggleRow title="My bet settles" body="Won, lost or returned." defaultChecked />
             <ToggleRow title="Someone mentions me in chat" defaultChecked />
-            <ToggleRow title="Email digest" body="Weekly summary of your predictions." />
+            <ToggleRow title="Email digest" body="Weekly summary of your bets" />
           </CardContent></Card>
           {/* Creators: result reminders. PLACEHOLDER: notification preferences; a reminder is never sent once the result is posted. */}
           <Card className="mt-4"><CardHeader><CardTitle>If you stream</CardTitle><CardDescription>Reminders to post the result of your questions. You always see them on the control deck.</CardDescription></CardHeader><CardContent>
@@ -78,7 +78,7 @@ export default function Settings() {
         <TabsContent value="privacy">
           <Card><CardContent className="pt-5">
             <ToggleRow title="Show who I follow on my profile" defaultChecked />
-            <ToggleRow title="Show my predictions in channel activity" body="Your name appears in the recent predictions list." defaultChecked />
+            <ToggleRow title="Show my bets in channel activity" body="Your name appears in the recent bets list." defaultChecked />
             <ToggleRow title="Allow whispers from people I don’t follow" />
             <ToggleRow title="Analytics cookies" body="Helps us improve xp.live. Off by default." />
           </CardContent><CardFooter className="justify-between"><Button variant="secondary">Download my data</Button><Button variant="destructive-outline">Delete account</Button></CardFooter></Card>
@@ -97,7 +97,7 @@ export default function Settings() {
         <TabsContent value="chat">
           <Card><CardContent className="pt-5">
             <ToggleRow title="Show timestamps in chat" />
-            <ToggleRow title="Hide prediction events in chat" />
+            <ToggleRow title="Hide bet events in chat" />
             <ToggleRow title="Autoplay streams on home" defaultChecked />
             <ToggleRow title="Reduce motion" body="Stops pulsing live dots and animated transitions." />
           </CardContent></Card>

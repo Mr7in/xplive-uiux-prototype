@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { usePageMeta } from "@/lib/meta";
 import { watchHistory } from "@/data/viewer";
 import { streamerByHandle } from "@/data/streamers";
-import { PageHeader, StreamThumb } from "@/components/xp";
+import { PageTitle, StreamThumb } from "@/components/xp";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 
@@ -10,7 +10,7 @@ export default function History() {
   usePageMeta("Watch history");
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
-      <PageHeader title="Watch history" description="Pick up where you left off." actions={<Button variant="secondary" size="sm">Clear history</Button>} />
+      <PageTitle title="Watch history" description="Pick up where you left off." actions={<Button variant="secondary" size="sm">Clear history</Button>} />
       <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {watchHistory.map((w) => {
           const s = streamerByHandle(w.handle)!;

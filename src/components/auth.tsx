@@ -127,10 +127,10 @@ export function SignInDialog() {
         <div className={cn(up && "grid md:grid-cols-[1.05fr_1fr]")}>
           {up && (
             // The offer. Lime panel, no logo box. On phones it shrinks to a headline above the form.
-            <div className="flex flex-col justify-between gap-6 bg-neon p-6 text-black md:min-h-[560px] md:rounded-l-[inherit] md:p-10">
-              <p className="font-display text-lg font-extrabold tracking-tight">xp.live</p>
+            <div className="flex flex-col justify-between gap-6 bg-lime p-6 text-lime-ink md:min-h-[560px] md:rounded-l-[inherit] md:p-10">
+              <p className="font-display text-lg font-semibold tracking-tight">xp.live</p>
               <div>
-                <p className="font-display text-[2rem] font-extrabold leading-[1.02] tracking-tight text-balance md:text-[3.25rem]">Bet on what happens in your favourite stream</p>
+                <p className="font-display text-[2rem] font-semibold leading-[1.02] tracking-tight text-balance md:text-[3.25rem]">Bet on what happens in your favourite stream</p>
                 <ul className="mt-6 hidden gap-2 text-[15px] font-medium md:grid">
                   <li>A yes or no question, live, while you watch.</li>
                   <li>Pick a side from 1 USDC.</li>

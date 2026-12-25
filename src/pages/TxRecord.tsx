@@ -38,7 +38,7 @@ export default function TxRecord() {
       <p className="mt-4 rounded-lg border border-dashed px-3 py-2 text-sm text-label">
         Preview of the block explorer record. In the live build this link opens Polygonscan{NETWORK.testnet ? " (testnet)" : ""} in a new tab.
       </p>
-      <h1 className="mt-6 font-display text-3xl font-bold">Transaction</h1>
+      <h1 className="mt-6 font-display text-3xl font-semibold">Transaction</h1>
       <p className="mt-1 break-all font-mono text-sm text-label">{hash}</p>
 
       {!t ? (

@@ -24,10 +24,10 @@ export function LiveBadge({ className }: { className?: string }) {
   );
 }
 
-export function ViewerCount({ n, className }: { n: number; className?: string }) {
+export function ViewerCount({ n, dot = true, className }: { n: number; dot?: boolean; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1 font-mono text-[11px] tabular", className)}>
-      <span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden="true" />
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-live" aria-hidden="true" />}
       {compact(n)}
       <span className="sr-only">viewers</span>
     </span>
@@ -48,7 +48,7 @@ export function ChannelAvatar({ s, size = 40, ring = true, className }: { s: Pic
 }
 
 export function Verified() {
-  return <BadgeCheck className="inline h-3.5 w-3.5 text-violet" aria-label="Verified creator" />;
+  return <BadgeCheck className="inline h-3.5 w-3.5 text-muted-foreground" aria-label="Verified creator" />;
 }
 
 /** Stream thumbnail: category art cropped per channel (swap for the live preview frame from the media service). */
@@ -70,21 +70,33 @@ export function StreamThumb({ s, className, children, frame }: { s: Streamer; cl
   );
 }
 
-/** One line under the title saying whether the channel has a question open. */
-export function MarketStatusLine({ s, className }: { s: Streamer; className?: string }) {
-  const { markets } = useStore();
-  const st = channelState(s.handle, markets);
-  if (!s.live || st.kind === "none") return null;
-  if (st.kind === "soon") return <p className={cn("text-sm text-muted-foreground", className)}>Next question soon</p>;
+/**
+ * The closing line: a thin line that drains while a bet is open and turns amber for the last 30 seconds.
+ * It is the one signature detail of the viewer site, so it only ever means "a bet is open and closing".
+ * PLACEHOLDER: the API should send how long the bet was open for; here it is rounded up from the time left when first seen.
+ */
+const openedFor = new Map<string, number>();
+export function ClosingLine({ m, className }: { m: Pick<Market, "id" | "secondsLeft">; className?: string }) {
+  const secs = m.secondsLeft ?? 0;
+  if (!openedFor.has(m.id)) openedFor.set(m.id, [60, 120, 180, 300, 600, 900, 1800, 3600].find((x) => x >= secs) ?? secs);
+  const left = Math.min(1, secs / (openedFor.get(m.id) || 1));
   return (
-    <p className={cn("text-sm font-medium text-foreground", className)}>
-      Question open · closes in <span className="font-mono tabular">{timeLeft(st.m.secondsLeft ?? 0)}</span>
-    </p>
+    <span aria-hidden className={cn("block h-[3px] overflow-hidden bg-foreground/15", className)}>
+      <span className={cn("block h-full origin-left transition-transform duration-1000 ease-linear motion-reduce:transition-none", secs <= 30 ? "bg-warn" : "bg-foreground")} style={{ transform: `scaleX(${left})` }} />
+    </span>
   );
+}
+
+/** What a side pays. One format and one face everywhere. */
+export function Odds({ m, side, className }: { m: Pick<Market, "yesPool" | "noPool">; side: "YES" | "NO"; className?: string }) {
+  return <span className={cn("font-mono text-sm font-normal tabular", className)}>×{multiplier(m, side).toFixed(2)}</span>;
 }
 
 export function StreamCard({ s, className }: { s: Streamer; className?: string }) {
   const cat = categoryBySlug(s.category)!;
+  const { markets } = useStore();
+  const st = channelState(s.handle, markets);
+  const bet = s.live && st.kind === "open" ? st.m : null;
   // Hover preview like a real streaming site: after a short dwell, play the live video muted.
   const [preview, setPreview] = React.useState(false);
   const timer = React.useRef<number>();
@@ -94,24 +106,22 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
   const Thumb = preview ? LivePlayer : StreamThumb;
   return (
     <div className={cn("group flex min-w-0 flex-col gap-3", className)}>
-      <Link to={`/${s.handle}`} onMouseEnter={enter} onMouseLeave={leave} className="block rounded-xl outline-offset-4" aria-label={`${s.name}: ${s.title}`}>
-        <Thumb s={s} className="ring-1 ring-transparent transition group-hover:ring-foreground/40">
-          <span className="absolute left-2 top-2 flex gap-1.5">{s.live ? <LiveBadge /> : <Badge variant="muted">Offline</Badge>}</span>
-          {s.live && (
-            <span className="absolute bottom-2 left-2 rounded-md bg-black/80 px-1.5 py-0.5 text-white">
-              <ViewerCount n={s.viewers} />
-            </span>
-          )}
+      <Link to={`/${s.handle}`} onMouseEnter={enter} onMouseLeave={leave} className="block rounded-lg outline-offset-4" aria-label={`${s.name}: ${s.title}`}>
+        <Thumb s={s} className="rounded-lg ring-1 ring-transparent transition-shadow group-hover:ring-foreground/40">
+          <span className="absolute left-2 top-2 rounded-sm bg-black/80 px-2 py-0.5 text-white">
+            {s.live ? <ViewerCount n={s.viewers} className="text-xs" /> : <span className="text-xs">Offline</span>}
+          </span>
+          {bet && <ClosingLine m={bet} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />}
         </Thumb>
       </Link>
-      <div className="flex gap-2.5">
-        <Link to={`/${s.handle}`} tabIndex={-1}><ChannelAvatar s={s} size={36} /></Link>
-        <div className="min-w-0">
-          <Link to={`/${s.handle}`} className="line-clamp-1 font-semibold leading-snug hover:underline">{s.title}</Link>
-          <p className="truncate text-sm text-label">
-            <Link to={`/${s.handle}`} className="hover:text-foreground">{s.name}</Link> {s.verified && <Verified />} · <Link to={`/category/${cat.slug}`} className="hover:text-foreground">{cat.name}</Link>
+      <div className="flex gap-3">
+        <Link to={`/${s.handle}`} tabIndex={-1}><ChannelAvatar s={s} size={32} ring={false} /></Link>
+        <div className="min-w-0 flex-1">
+          <Link to={`/${s.handle}`} className="line-clamp-1 font-medium leading-5 hover:underline">{s.title}</Link>
+          <p className="mt-0.5 truncate text-sm text-label">
+            <Link to={`/${s.handle}`} className="hover:text-foreground">{s.name}</Link> · <Link to={`/category/${cat.slug}`} className="hover:text-foreground">{cat.name}</Link>
           </p>
-          <MarketStatusLine s={s} className="mt-0.5" />
+          {bet && <p className="mt-0.5 text-sm text-muted-foreground">Bet closes in <span className="font-mono text-xs tabular">{timeLeft(bet.secondsLeft ?? 0)}</span></p>}
         </div>
       </div>
     </div>
@@ -127,14 +137,13 @@ export function CategoryCard({ c, className }: { c: Category; className?: string
   const st = categoryStats(c.slug);
   return (
     <Link to={`/category/${c.slug}`} className={cn("group flex min-w-0 flex-col gap-2", className)}>
-      <span className="relative block aspect-[3/4] overflow-hidden rounded-xl bg-surface ring-1 ring-border transition group-hover:-translate-y-0.5 group-hover:ring-neon/60">
+      <span className="relative block aspect-[3/4] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-shadow group-hover:ring-foreground/40">
         <BoxArt c={c} />
         {c.adult && <span className="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">18+</span>}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-semibold group-hover:underline">{c.name}</span>
+        <span className="block truncate font-medium group-hover:underline">{c.name}</span>
         <span className="block font-mono text-xs text-label tabular">{compact(st.viewers)} watching</span>
-        <span className="mt-1 flex flex-wrap gap-1">{c.tags.slice(0, 2).map((t) => <Badge key={t} variant="muted" className="font-normal">{t}</Badge>)}</span>
       </span>
     </Link>
   );
@@ -144,8 +153,8 @@ export function SplitBar({ m, className, thin }: { m: Pick<Market, "yesPool" | "
   const p = yesPct(m);
   return (
     <div className={cn("flex w-full gap-0.5 overflow-hidden rounded-full", thin ? "h-1.5" : "h-2.5", className)} role="img" aria-label={`${p}% YES, ${100 - p}% NO`}>
-      <span className="bg-yes-fill transition-all duration-500" style={{ width: `${p}%` }} />
-      <span className="bg-no-fill transition-all duration-500" style={{ width: `${100 - p}%` }} />
+      <span className="bg-yes-fill" style={{ width: `${p}%` }} />
+      <span className="bg-no-fill" style={{ width: `${100 - p}%` }} />
     </div>
   );
 }
@@ -178,7 +187,7 @@ export function MarketCard({ m, className }: { m: Market; className?: string }) 
   return (
     <Link
       to={`/${m.handle}`}
-      className={cn("group flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 transition hover:border-input hover:bg-surface-2/60", className)}
+      className={cn("group flex min-w-0 flex-col gap-3 rounded-lg bg-card p-4 transition-colors hover:bg-surface-2", className)}
     >
       {/* Same shape as the question card on a channel: who, time left, the question, what each side pays. */}
       <div className="flex items-center justify-between gap-2">
@@ -188,11 +197,11 @@ export function MarketCard({ m, className }: { m: Market; className?: string }) 
         </span>
         {m.status === "open" ? <span className="font-mono text-xs font-bold tabular text-muted-foreground">{timeLeft(m.secondsLeft ?? 0)}</span> : <MarketStatus m={m} />}
       </div>
-      <p className="line-clamp-2 min-h-[2.75rem] font-display text-[17px] font-semibold leading-snug group-hover:underline">{m.question}</p>
+      <p className="line-clamp-2 min-h-[2.75rem] font-medium leading-snug group-hover:underline">{m.question}</p>
       {m.status === "open" && (
         <div className="grid grid-cols-2 gap-2">
-          <span className="flex items-center justify-between rounded-lg bg-yes-tint px-3 py-2 text-sm font-bold text-yes">Yes <span className="font-mono text-xs tabular">×{multiplier(m, "YES").toFixed(2)}</span></span>
-          <span className="flex items-center justify-between rounded-lg bg-no-tint px-3 py-2 text-sm font-bold text-no">No <span className="font-mono text-xs tabular">×{multiplier(m, "NO").toFixed(2)}</span></span>
+          <span className="flex items-center justify-between rounded-sm bg-yes-tint px-3 py-2 text-sm font-semibold text-yes">Yes <Odds m={m} side="YES" /></span>
+          <span className="flex items-center justify-between rounded-sm bg-no-tint px-3 py-2 text-sm font-semibold text-no">No <Odds m={m} side="NO" /></span>
         </div>
       )}
     </Link>
@@ -212,14 +221,27 @@ export function PageHeader({ title, description, actions, eyebrow, className }: 
   );
 }
 
+/** Page title on the viewer site. Studio and Admin keep PageHeader. */
+export function PageTitle({ title, description, actions, className }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
+      <div className="min-w-0">
+        <h1 className="font-display text-[28px] font-semibold leading-8 md:text-[32px] md:leading-10">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
+
 export function SectionHeader({ title, href, linkLabel = "See all", count }: { title: string; href?: string; linkLabel?: string; count?: number }) {
   return (
     <div className="mb-4 flex items-baseline justify-between gap-4">
-      <h2 className="font-display text-xl font-bold">
+      <h2 className="font-display text-xl font-semibold">
         {title}
         {count !== undefined && <span className="ml-2 font-mono text-sm font-normal text-muted-foreground">{count}</span>}
       </h2>
-      {href && <Link to={href} className="text-sm text-label hover:text-foreground">{linkLabel} →</Link>}
+      {href && <Link to={href} className="text-sm text-label hover:text-foreground">{linkLabel}</Link>}
     </div>
   );
 }

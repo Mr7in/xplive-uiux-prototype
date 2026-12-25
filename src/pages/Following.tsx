@@ -4,7 +4,7 @@ import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
 import { streamerByHandle } from "@/data/streamers";
 import { categoryBySlug } from "@/data/categories";
-import { ChannelAvatar, EmptyState, MarketCard, PageHeader, SectionHeader, StreamCard, Verified } from "@/components/xp";
+import { ChannelAvatar, EmptyState, MarketCard, PageTitle, SectionHeader, StreamCard, Verified } from "@/components/xp";
 import { Button } from "@/components/ui/button";
 import { useAuthDialog } from "@/components/auth";
 
@@ -15,7 +15,7 @@ export default function Following() {
   if (!user)
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <EmptyState icon={Heart} title="Log in to see who you follow" body="Follow creators to get go-live alerts and see their questions first." action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />
+        <EmptyState icon={Heart} title="Log in to see who you follow" body="Follow creators to get go-live alerts and see their bets first." action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />
       </div>
     );
   const list = (follows[user.id] ?? []).map((h) => streamerByHandle(h)!).filter(Boolean);
@@ -24,7 +24,7 @@ export default function Following() {
   const theirMarkets = markets.filter((m) => list.some((s) => s.handle === m.handle) && (m.status === "open" || m.status === "awaiting"));
   return (
     <div className="mx-auto max-w-[1600px] space-y-12 px-4 py-8 md:px-8">
-      <PageHeader title="Following" description={`${list.length} channels · ${live.length} live now`} />
+      <PageTitle title="Following" description={`${list.length} channels · ${live.length} live now`} />
       <section>
         <SectionHeader title="Live" count={live.length} />
         {live.length ? <div className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{live.map((s) => <StreamCard key={s.handle} s={s} />)}</div>
@@ -32,7 +32,7 @@ export default function Following() {
       </section>
       {theirMarkets.length > 0 && (
         <section>
-          <SectionHeader title="Questions from channels you follow" />
+          <SectionHeader title="Bets on channels you follow" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{theirMarkets.map((m) => <MarketCard key={m.id} m={m} />)}</div>
         </section>
       )}

@@ -19,7 +19,7 @@ import { cn, fmt } from "@/lib/utils";
 /* ───────────── Pictures (small, non-interactive slices of the real UI) ───────────── */
 
 function Frame({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div aria-hidden className={cn("pointer-events-none select-none rounded-2xl border bg-card p-4", className)}>{children}</div>;
+  return <div aria-hidden className={cn("pointer-events-none select-none rounded-xl bg-card p-4", className)}>{children}</div>;
 }
 
 const DEMO = { yesPool: 1244, noPool: 1560 };
@@ -29,10 +29,10 @@ function PicAsk() {
   return (
     <Frame>
       <div className="flex items-center gap-2 text-sm text-label"><ChannelAvatar s={s} size={22} ring={false} /> {s.name} asks</div>
-      <p className="mt-2 font-display text-lg font-bold leading-tight">Will Kovac win the next clutch round?</p>
+      <p className="mt-2 font-display text-lg font-semibold leading-tight">Will Kovac win the next clutch round?</p>
       <p className="mt-1.5 rounded-md bg-secondary px-2 py-1 text-xs text-label">Rule: last player alive on his team, team takes the round</p>
       <SplitBar m={DEMO} className="mt-3" />
-      <div className="mt-1.5 flex justify-between font-mono text-xs tabular"><span className="text-yes">YES {yesPct(DEMO)}%</span><span className="inline-flex items-center gap-1 text-foreground"><Clock className="h-3 w-3" />2:41</span><span className="text-no">{100 - yesPct(DEMO)}% NO</span></div>
+      <div className="mt-1.5 flex justify-between font-mono text-xs tabular"><span className="text-yes">Yes {yesPct(DEMO)}%</span><span className="inline-flex items-center gap-1 text-foreground"><Clock className="h-3 w-3" />2:41</span><span className="text-no">{100 - yesPct(DEMO)}% No</span></div>
     </Frame>
   );
 }
@@ -41,8 +41,8 @@ function PicPick() {
   return (
     <Frame>
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl border-2 border-yes-fill bg-yes-fill px-3 py-2 text-yes-ink"><p className="font-display text-lg font-extrabold">Yes</p><p className="font-mono text-xs">pays {multiplier(DEMO, "YES").toFixed(2)}×</p></div>
-        <div className="rounded-xl border-2 border-no/25 bg-no-tint px-3 py-2 text-no"><p className="font-display text-lg font-extrabold">No</p><p className="font-mono text-xs">pays {multiplier(DEMO, "NO").toFixed(2)}×</p></div>
+        <div className="rounded-xl border-2 border-yes-fill bg-yes-fill px-3 py-2 text-yes-ink"><p className="font-display text-lg font-semibold">Yes</p><p className="font-mono text-xs">×{multiplier(DEMO, "YES").toFixed(2)}</p></div>
+        <div className="rounded-xl border-2 border-no/25 bg-no-tint px-3 py-2 text-no"><p className="font-display text-lg font-semibold">No</p><p className="font-mono text-xs">×{multiplier(DEMO, "NO").toFixed(2)}</p></div>
       </div>
       <dl className="mt-3 space-y-1 rounded-xl bg-secondary/60 px-3 py-2 font-mono text-sm tabular">
         <div className="flex justify-between"><dt className="font-sans text-label">Stake</dt><dd>10.00 USDC</dd></div>
@@ -60,11 +60,11 @@ function PicSettle() {
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div className="relative overflow-hidden rounded-xl bg-yes-fill px-3 py-4 text-center text-yes-ink">
           <span className="absolute inset-y-0 left-0 w-2/3 bg-black/15" />
-          <p className="relative font-display text-3xl font-black">YES</p><p className="relative text-xs font-semibold opacity-80">Holding…</p>
+          <p className="relative font-display text-3xl font-semibold">Yes</p><p className="relative text-xs font-semibold opacity-80">Holding…</p>
         </div>
-        <div className="rounded-xl bg-no-fill px-3 py-4 text-center text-no-ink"><p className="font-display text-3xl font-black">NO</p><p className="text-xs font-semibold opacity-80">Hold</p></div>
+        <div className="rounded-xl bg-no-fill px-3 py-4 text-center text-no-ink"><p className="font-display text-3xl font-semibold">No</p><p className="text-xs font-semibold opacity-80">Hold</p></div>
       </div>
-      <p className="mt-3 text-xs text-label">Creator’s phone, mid-game. Mods can settle too.</p>
+      <p className="mt-3 text-xs text-label">Streamer’s phone, mid-game. Mods can settle too.</p>
     </Frame>
   );
 }
@@ -74,7 +74,6 @@ function PicCheck() {
   return (
     <Frame className="p-3">
       <StreamThumb s={{ ...s, live: true }} frame={2} className="rounded-lg">
-        <span className="hiw-scan absolute inset-x-0 h-0.5 bg-white/80" />
         <span className="absolute bottom-2 left-2 rounded bg-black/80 px-2 py-0.5 font-mono text-xs text-white">1:10:21 – 1:11:06</span>
       </StreamThumb>
       <div className="mt-3 flex items-center justify-between gap-2 px-1">
@@ -89,10 +88,10 @@ function PicPaid() {
   return (
     <Frame>
       <p className="text-sm text-muted-foreground">USDC balance</p>
-      <p className="mt-0.5 font-mono text-3xl font-bold tabular">93.62</p>
+      <p className="mt-0.5 font-mono text-3xl font-semibold tabular">93.62</p>
       <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-neon/40 px-3 py-2 text-sm">
         <span className="min-w-0"><span className="block font-semibold">Back to you</span><span className="block truncate text-xs text-muted-foreground">Will Kovac win the next clutch round?</span></span>
-        <span className="font-mono font-bold tabular text-neon">+21.62</span>
+        <span className="font-mono font-semibold tabular text-neon">+21.62</span>
       </div>
     </Frame>
   );
@@ -129,7 +128,7 @@ function PicFunds() {
 function PicWithdraw() {
   return (
     <Frame>
-      <div className="flex items-center justify-between text-sm"><span className="text-label">Withdraw</span><span className="font-mono font-bold tabular">50.00 USDC</span></div>
+      <div className="flex items-center justify-between text-sm"><span className="text-label">Withdraw</span><span className="font-mono font-semibold tabular">50.00 USDC</span></div>
       <div className="mt-3 flex items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-sm"><ArrowUpRight className="h-4 w-4" /><span className="font-mono">0x9f3c…41aa</span><span className="ml-auto inline-flex items-center gap-1 text-xs text-label"><Check className="h-3 w-3 text-neon" strokeWidth={3} /> Verified</span></div>
     </Frame>
   );
@@ -139,17 +138,17 @@ function PicWithdraw() {
 
 type Step = { title: string; body: React.ReactNode; pic: React.ReactNode };
 
-function Steps({ steps, start = 1 }: { steps: Step[]; start?: number }) {
+/** One bet followed from question to payout. Text in one column, the matching piece of the real UI in the other. */
+function Steps({ steps }: { steps: Step[] }) {
   return (
-    <ol className="grid gap-10 md:gap-14">
-      {steps.map((st, i) => (
-        <li key={st.title} className="grid items-center gap-5 md:grid-cols-2 md:gap-12">
-          <div className={cn(i % 2 === 1 && "md:order-2")}>
-            <span className="font-mono text-sm tabular text-muted-foreground">{String(start + i).padStart(2, "0")}</span>
-            <h2 className="mt-1 font-display text-2xl font-bold">{st.title}</h2>
+    <ol className="divide-y border-y">
+      {steps.map((st) => (
+        <li key={st.title} className="grid items-center gap-x-12 gap-y-5 py-8 md:grid-cols-[minmax(0,1fr)_384px]">
+          <div>
+            <h3 className="font-display text-xl font-semibold leading-7">{st.title}</h3>
             <p className="mt-2 max-w-md text-label">{st.body}</p>
           </div>
-          <div className={cn("w-full max-w-sm justify-self-center", i % 2 === 1 && "md:order-1")}>{st.pic}</div>
+          <div className="w-full">{st.pic}</div>
         </li>
       ))}
     </ol>
@@ -162,11 +161,11 @@ export default function HowItWorks() {
   const st = ledgerStats(markets);
 
   const play: Step[] = [
-    { title: "The creator asks", body: "A YES or NO question about the stream, with one rule for how it’s decided.", pic: <PicAsk /> },
-    { title: "You pick a side", body: "Choose YES or NO and a stake. Your payout is an estimate until the question closes, then it locks.", pic: <PicPick /> },
-    { title: "The creator posts the result", body: "When answers close and it’s decided on stream, the creator or a mod posts Yes or No.", pic: <PicSettle /> },
-    { title: "30 minutes to challenge", body: "The result is not final yet. Anyone who answered can challenge it. If someone does, payouts wait until a person at xp.live decides.", pic: <PicDispute /> },
-    { title: "xp.live pays the winners", body: "When the 30 minutes end, winners share the pool, less a 4% fee (3% platform, 1% creator). It lands in your wallet.", pic: <PicPaid /> },
+    { title: "The streamer asks", body: "A yes or no question about the stream, with one rule for how it’s decided.", pic: <PicAsk /> },
+    { title: "You pick a side", body: "Choose Yes or No and a stake. Your payout is an estimate until the bet closes, then it locks.", pic: <PicPick /> },
+    { title: "The streamer posts the result", body: "When the bet closes and it’s decided on stream, the streamer or a mod posts Yes or No.", pic: <PicSettle /> },
+    { title: "30 minutes to challenge", body: "The result is not final yet. Anyone who bet can challenge it. If someone does, payouts wait until a person at xp.live decides.", pic: <PicDispute /> },
+    { title: "xp.live pays the winners", body: "When the 30 minutes end, winners share the pool, less a 4% fee (3% platform, 1% streamer). It lands in your wallet.", pic: <PicPaid /> },
   ];
   const money: Step[] = [
     { title: "Add funds", body: "Card, Apple Pay or Google Pay. Circle converts it to USDC for you. Already hold USDC? Send it or connect a wallet.", pic: <PicFunds /> },
@@ -175,21 +174,20 @@ export default function HowItWorks() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
-      <header className="max-w-2xl">
-        <h1 className="font-display text-4xl font-bold md:text-5xl">How it works</h1>
-        <p className="mt-3 text-lg text-label">Creators post the result of their own questions. Every result can be challenged for 30 minutes before anyone is paid.</p>
+      <header className="max-w-3xl">
+        <h1 className="font-display text-[32px] font-semibold leading-10 md:text-5xl md:leading-[52px]">One bet, from question to payout</h1>
+        <p className="mt-4 text-lg leading-7 text-label">The streamer asks, you pick Yes or No, the streamer posts the result. Anyone who bet has 30 minutes to challenge it before winners are paid.</p>
         <p className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span><span className="font-mono tabular text-foreground">{fmt(st.settledThisWeek)}</span> results this week</span>
-          <span>median <span className="font-mono tabular text-foreground">{st.medianPayoutMin} min</span> to payout</span>
         </p>
       </header>
 
-      <section className="mt-14" aria-label="How a question plays out"><Steps steps={play} /></section>
+      <section className="mt-10" aria-label="How a bet plays out"><Steps steps={play} /></section>
 
-      <h2 className="mt-20 border-t pt-10 font-display text-xl font-bold">Your money</h2>
-      <section className="mt-8" aria-label="Your money"><Steps steps={money} start={6} /></section>
+      <h2 className="mt-16 font-display text-2xl font-semibold">Your money</h2>
+      <section className="mt-6" aria-label="Your money"><Steps steps={money} /></section>
 
-      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who posted it and when it was paid, is on the <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Predictions</Link> page.</p>
+      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who posted it and when it was paid, is under <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Open bets</Link>.</p>
     </div>
   );
 }

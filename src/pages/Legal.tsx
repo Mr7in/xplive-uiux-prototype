@@ -14,7 +14,7 @@ export default function Legal() {
   usePageMeta(d.title);
   return (
     <article className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="font-display text-4xl font-extrabold">{d.title}</h1>
+      <h1 className="font-display text-4xl font-semibold">{d.title}</h1>
       <div className="mt-6 space-y-4 text-lg leading-relaxed text-label">{d.body.map((p) => <p key={p}>{p}</p>)}</div>
     </article>
   );
