@@ -562,3 +562,25 @@ All in `src/components/moments.tsx`, plain React and Tailwind, no new package. A
 
 - **New step:** the first withdrawal asks for an email code once. Sign-up already promised this, but the screen was missing. Backend: send a code, check a code, remember that the email is confirmed. The preview code is 246810.
 - **Backend:** save go-live alerts on or off for each followed channel. Following a channel turns them on.
+
+
+## Iteration 16: less on every page (25 Dec 2026)
+
+Rule: **a list row has one thing to read and one number. Everything else is one tap away.** A status is said once, as a group heading, not on every row. No stream or list appears twice on a page.
+
+| Page | Now | Removed |
+|---|---|---|
+| Open predictions | Avatar, question, time left. Tap opens the stream, where you predict | Yes / No buttons, odds, channel name, ticking seconds (only in the last minute). Results are behind a button |
+| My predictions | Grouped: Open, Waiting for result, Result is in. A row is the question, your side and one number | Avatar, channel name, stake, arrow, repeated status, totals, counters |
+| Wallet | Day headings, 8 rows then "Show all", one quiet filter | Time on every row, "Prediction" and "Won" prefixes, filter pills, Limits link (it is in the footer) |
+| Home | Hero, live streams, 3 to 5 open predictions | Following grid on desktop (it is in the left menu), latest results, categories, suggested creators, offline channels, filters |
+| Streams | Two tabs and one filter | Group pills, switch, sort, category search (use the header search) |
+| Stream cards | Picture, title, name | Avatar, category, "closes in" text (the closing line shows it) |
+| Stream page | Same layout | Prediction count, stream duration, follower count. Share is in the "More" menu |
+| Following, Category, Notifications | Same content, plain rows | Prediction cards, bios, tags, filters, notes |
+| Header and left menu | Balance, bell, avatar | Theme icon (Settings), Messages icon (avatar menu), viewer counts, category list |
+
+### For Igor
+
+- No API change. `OpenPredictionsList` takes `limit` and `only` (channel handles). `LiveGrid` takes one `filter`: "all", "group:Casino" or a category slug.
+- Everything removed from My predictions rows is on the prediction's own page (`/predictions/:id`).

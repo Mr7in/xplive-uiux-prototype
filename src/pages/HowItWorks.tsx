@@ -158,7 +158,6 @@ function Steps({ steps }: { steps: Step[] }) {
 export default function HowItWorks() {
   usePageMeta("How it works", "Who posts results, how the challenge period, payouts, top-ups and withdrawals work.");
   const { markets } = useStore();
-  const st = ledgerStats(markets);
 
   const play: Step[] = [
     { title: "The streamer asks", body: "A yes or no question about the stream, with one rule for how it’s decided.", pic: <PicAsk /> },
@@ -177,9 +176,6 @@ export default function HowItWorks() {
       <header className="max-w-3xl">
         <h1 className="font-display text-[32px] font-semibold leading-10 md:text-5xl md:leading-[52px]">One prediction, from question to payout</h1>
         <p className="mt-4 text-lg leading-7 text-label">The streamer asks, you pick Yes or No, the streamer posts the result. Anyone who predicted has 30 minutes to challenge it before winners are paid.</p>
-        <p className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span><span className="font-mono tabular text-foreground">{fmt(st.settledThisWeek)}</span> results this week</span>
-        </p>
       </header>
 
       <section className="mt-10" aria-label="How a prediction plays out"><Steps steps={play} /></section>

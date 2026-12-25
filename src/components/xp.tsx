@@ -93,7 +93,6 @@ export function Odds({ m, side, className }: { m: Pick<Market, "yesPool" | "noPo
 }
 
 export function StreamCard({ s, className }: { s: Streamer; className?: string }) {
-  const cat = categoryBySlug(s.category)!;
   const { markets } = useStore();
   const st = channelState(s.handle, markets);
   const live = s.live && st.kind === "open" ? st.m : null;
@@ -114,16 +113,10 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
           {live && <ClosingLine m={live} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />}
         </Thumb>
       </Link>
-      <div className="flex gap-3">
-        <Link to={`/${s.handle}`} tabIndex={-1}><ChannelAvatar s={s} size={32} ring={false} /></Link>
-        <div className="min-w-0 flex-1">
-          <Link to={`/${s.handle}`} className="line-clamp-1 font-medium leading-5 hover:underline">{s.title}</Link>
-          <p className="mt-0.5 truncate text-sm text-label">
-            <Link to={`/${s.handle}`} className="hover:text-foreground">{s.name}</Link> · <Link to={`/category/${cat.slug}`} className="hover:text-foreground">{cat.name}</Link>
-          </p>
-          {live && <p className="mt-0.5 text-sm text-muted-foreground">Prediction closes in <span className="font-mono text-xs tabular">{timeLeft(live.secondsLeft ?? 0)}</span></p>}
-        </div>
-      </div>
+      <Link to={`/${s.handle}`} tabIndex={-1} className="min-w-0">
+        <span className="line-clamp-1 font-medium leading-6 group-hover:underline">{s.title}</span>
+        <span className="block truncate text-sm leading-5 text-muted-foreground">{s.name}</span>
+      </Link>
     </div>
   );
 }
@@ -134,17 +127,13 @@ export function categoryStats(slug: string) {
 }
 
 export function CategoryCard({ c, className }: { c: Category; className?: string }) {
-  const st = categoryStats(c.slug);
   return (
     <Link to={`/category/${c.slug}`} className={cn("group flex min-w-0 flex-col gap-2", className)}>
       <span className="relative block aspect-[3/4] overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-shadow group-hover:ring-foreground/40">
         <BoxArt c={c} />
         {c.adult && <span className="absolute right-2 top-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">18+</span>}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate font-medium group-hover:underline">{c.name}</span>
-        <span className="block font-mono text-xs text-label tabular">{compact(st.viewers)} watching</span>
-      </span>
+      <span className="truncate font-medium group-hover:underline">{c.name}</span>
     </Link>
   );
 }

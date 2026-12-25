@@ -8,7 +8,7 @@ import { groupOf, useMyRows } from "@/components/myPredictions";
 import { at, when } from "@/lib/ledger";
 import { EmptyState, PageTitle } from "@/components/xp";
 import { NetworkChip, TxLink, useWalletUI } from "@/components/WalletDialogs";
-import { Tabs, TabsContent, TabsList, TabsTrigger, PillTabsList, PillTabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -83,29 +83,36 @@ export default function Wallet() {
   const pending = transfers.filter((t) => t.state === "pending");
   const history = transfers.filter((t) => t.state !== "pending" && isKind(t));
   // Plain words for what each line is. The question follows after the dot.
-  const what = (label: string) => label.replace(/^Back to you · /, "Won · ").replace(/ \(voided\)$/, "").replace(/^Top-up with (.+) via Circle$/, "Added funds · $1");
+  const what = (label: string) => label.replace(/^(Back to you|Prediction|Won) · /, "").replace(/ \(voided\)$/, "").replace(/^Top-up with (.+) via Circle$/, "Added by $1");
+  const [all, setAll] = React.useState(false);
+  const days: { day: string; items: typeof transfers }[] = [];
+  for (const t of all ? history : history.slice(0, 8)) {
+    const day = when(at(t.minsAgo, t.at)).replace(/,? \d{1,2}:\d{2}$/, "");
+    if (days[days.length - 1]?.day !== day) days.push({ day, items: [] });
+    days[days.length - 1].items.push(t);
+  }
 
   const Row = ({ t }: { t: (typeof transfers)[number] }) => {
     const posId = t.marketId && posIds.has(t.id.slice(2)) ? t.id.slice(2) : null;
     return (
       <li>
-        <Link to={posId ? `/predictions/${posId}` : `/tx/${t.txHash}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3 text-sm hover:bg-secondary/40 md:grid-cols-[120px_minmax(0,1fr)_auto]">
-          <span className="hidden text-muted-foreground md:block">{t.state === "pending" ? <span className="inline-flex items-center gap-1.5 text-warn"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Pending</span> : when(at(t.minsAgo, t.at))}</span>
-          <span className="min-w-0"><span className="line-clamp-2 md:line-clamp-1">{what(t.label)}{t.state === "failed" && <span className="ml-2 text-coral-soft">Failed</span>}</span><span className="block text-xs text-muted-foreground md:hidden">{t.state === "pending" ? "Pending" : when(at(t.minsAgo, t.at))}</span></span>
-          <span className={cn("text-right font-mono tabular", t.state === "failed" ? "text-muted-foreground line-through" : t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : "−"}{fmtUSD2(Math.abs(t.amount))}</span>
+        <Link to={posId ? `/predictions/${posId}` : `/tx/${t.txHash}`} className="flex min-h-12 items-center gap-6 rounded-lg px-2 py-2.5 hover:bg-secondary/60">
+          <span className="min-w-0 flex-1 leading-6">{what(t.label)}{t.state === "failed" && <span className="text-coral-soft">, failed</span>}</span>
+          {t.state === "pending" && <Loader2 className="h-4 w-4 animate-spin text-warn" aria-label="Pending" />}
+          <span className={cn("shrink-0 font-mono tabular", t.state === "failed" ? "text-muted-foreground line-through" : t.amount > 0 && "text-neon")}>{t.amount > 0 ? "+" : "−"}{fmtUSD2(Math.abs(t.amount))}</span>
         </Link>
       </li>
     );
   };
 
   return (
-    <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[720px] px-4 py-8 md:px-8">
       <PageTitle title="Wallet" />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <p className="font-mono text-5xl font-normal tracking-tight tabular"><RollingNumber value={fmtUSD2(balance)} /> <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
-          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "prediction" : "predictions"}</Link>}
+          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground"><span className="font-mono tabular">{fmtUSD2(atStake)}</span> more in predictions</Link>}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="lg" onClick={() => ui.open("withdraw")}>Withdraw</Button>
@@ -116,25 +123,39 @@ export default function Wallet() {
       {pending.length > 0 && (
         <section className="mt-10" aria-labelledby="pend-h">
           <h2 id="pend-h" className="mb-3 font-display text-xl font-semibold">Pending</h2>
-          <ul className="divide-y overflow-hidden border-y border-warn/40">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
+          <ul className="-mx-2">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
         </section>
       )}
 
       <section className="mt-10" aria-labelledby="tx-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="tx-h" className="font-display text-xl font-semibold">History</h2>
-          <Tabs value={kind} onValueChange={setKind}><PillTabsList>{[["all", "All"], ["funding", "Deposits and withdrawals"], ["predictions", "Predictions"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
+          <Select value={kind} onValueChange={(v) => { setKind(v); setAll(false); }}>
+            <SelectTrigger aria-label="Show" className="w-auto gap-2 border-0 px-2 text-label"><SelectValue /></SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="all">Everything</SelectItem>
+              <SelectItem value="funding">Deposits and withdrawals</SelectItem>
+              <SelectItem value="predictions">Predictions</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {history.length
-          ? <ul className="divide-y border-y">{history.map((t) => <Row key={t.id} t={t} />)}</ul>
-          : <p className="border-y py-8 text-sm text-muted-foreground">{transfers.length ? "Nothing here." : "No transactions yet. Add funds to start."}</p>}
+          ? <>
+              {days.map((d) => (
+                <div key={d.day} className="mb-6">
+                  <h3 className="mb-1 font-sans text-sm font-normal tracking-normal text-muted-foreground">{d.day}</h3>
+                  <ul className="-mx-2">{d.items.map((t) => <Row key={t.id} t={t} />)}</ul>
+                </div>
+              ))}
+              {!all && history.length > 8 && <Button variant="outline" onClick={() => setAll(true)}>Show all</Button>}
+            </>
+          : <p className="py-4 text-muted-foreground">{transfers.length ? "Nothing here." : "No transactions yet. Add funds to start."}</p>}
       </section>
 
       {/* Rarely needed things, kept out of the way. */}
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
         <button type="button" aria-expanded={showPayout} onClick={() => setShowPayout(!showPayout)} className="hover:text-foreground">Payout address: {payoutAddress ? <><span className="font-mono">{short(payoutAddress.address)}</span>{payoutAddress.verified ? "" : " (not verified)"}</> : "not set"}</button>
         {wallet && <span>{wallet.provider} connected <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={disconnectWallet}>Disconnect</button></span>}
-        <Link to="/settings?tab=limits" className="hover:text-foreground">Limits</Link>
         <button type="button" className="hover:text-foreground" onClick={() => toast("Export started", { description: "We’ll email you a CSV." })}>Export CSV</button>
       </div>
       {showPayout && <div className="mt-3"><PayoutAddressCard /></div>}

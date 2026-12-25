@@ -68,7 +68,7 @@ function Player({ s, theatre, onTheatre, className }: { s: NonNullable<ReturnTyp
       )}
       {s.live && (
         <>
-          <span className="absolute left-3 top-3 flex items-center gap-2"><LiveBadge /><span className="rounded-md bg-black/80 px-2 py-0.5 font-mono text-xs text-white">{Math.floor(s.startedMinsAgo / 60)}:{String(s.startedMinsAgo % 60).padStart(2, "0")}:12</span></span>
+          <span className="absolute left-3 top-3 flex items-center gap-2"><LiveBadge /></span>
           <div className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-black/75 px-2 py-1.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
             <Button variant="ghost" size="icon" className="text-white hover:bg-white/10" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause /> : <Play />}</Button>
             <Button variant="ghost" size="icon" className="text-white hover:bg-white/10" onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>{muted ? <VolumeX /> : <Volume2 />}</Button>
@@ -179,7 +179,6 @@ export default function Channel() {
           <span className="font-medium text-foreground">{s.name}</span>
           <span aria-hidden>·</span><Link to={`/category/${cat.slug}`} className="truncate hover:text-foreground">{cat.name}</Link>
           {s.live && <span className="hidden items-center gap-2 sm:inline-flex"><span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(s.viewers)}</span> watching</span></span>}
-          <span className="hidden items-center gap-2 lg:inline-flex"><span aria-hidden>·</span><span><span className="font-mono tabular">{compact(s.followers)}</span> followers</span></span>
         </p>
       </div>
       <div className="flex shrink-0 gap-1.5 md:gap-2">
@@ -195,11 +194,10 @@ export default function Channel() {
             <Button variant="outline" className="max-md:h-9 max-md:w-9 max-md:px-0" aria-label="Tip" onClick={() => guard(() => setTip(true))}><Gift /> <span className="hidden md:inline">Tip</span></Button>
           </>
         )}
-        <Button variant="ghost" size="icon" aria-label="Share" className="hidden md:inline-flex" onClick={share}><Share2 /></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="max-md:h-9 max-md:w-9" aria-label="More"><MoreHorizontal /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem className="md:hidden" onSelect={share}><Share2 /> Share</DropdownMenuItem>
+            <DropdownMenuItem onSelect={share}><Share2 /> Share</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => guard(() => toast("Report sent", { description: "Our safety team reviews reports within 24 hours." }))}><Flag /> Report channel</DropdownMenuItem>
             {following && !isOwner && <DropdownMenuItem className="md:hidden" onSelect={() => setAlerts(!alerts)}>{alerts ? <BellOff /> : <Bell />} {alerts ? "Turn off go-live alerts" : "Turn on go-live alerts"}</DropdownMenuItem>}
           </DropdownMenuContent>

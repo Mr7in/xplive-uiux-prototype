@@ -81,7 +81,6 @@ function BalancePill({ balance, onAdd }: { balance: number; onAdd: () => void })
   return (
     <span className="inline-flex h-9 items-center rounded-lg border text-sm">
       <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-lg pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet`}>
-        <Wallet className="h-4 w-4 text-label sm:hidden" aria-hidden />
         <span className={cn("rounded sm:px-1", flash && "flash")}><RollingNumber value={fmtUSD2(balance)} className="font-semibold" /></span>
         <span className="hidden text-xs text-label lg:inline">USDC</span>
       </Link>
@@ -175,6 +174,7 @@ function AccountMenu() {
         {user.role === "admin" && <DropdownMenuItem onSelect={() => nav("/admin")}><Shield /> Admin console</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => nav("/wallet")}><Wallet /> Wallet</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/my-predictions")}><Trophy /> My predictions</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav("/messages")}><MessageSquare /> Messages</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/history")}><History /> Watch history</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/settings")}><Settings /> Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav("/support")}><LifeBuoy /> Help &amp; support</DropdownMenuItem>
@@ -185,7 +185,7 @@ function AccountMenu() {
   );
 }
 
-function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () => void; categories?: boolean }) {
+function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { user, follows, markets } = useStore();
   const predictionOpen = new Set(markets.filter((m) => m.status === "open").map((m) => m.handle));
   const [moreFollowed, setMoreFollowed] = React.useState(false);
@@ -194,14 +194,13 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
   const followedSet = new Set(followed.map((s) => s.handle));
   // Streams with a prediction open come first, so the left menu leads to something to predict.
   const recommended = streamers.filter((s) => s.live && !followedSet.has(s.handle)).sort((a, b) => Number(predictionOpen.has(b.handle)) - Number(predictionOpen.has(a.handle)) || b.viewers - a.viewers);
-  const topCats = [...categories].sort((a, b) => categoryStats(b.slug).viewers - categoryStats(a.slug).viewers).slice(0, 8);
 
   const Row = ({ s }: { s: (typeof streamers)[number] }) => (
     <li>
       <NavLink to={`/${s.handle}`} onClick={onNavigate} className={({ isActive }) => cn("flex h-9 items-center gap-3 rounded-md px-2 max-lg:h-11", isActive ? "bg-secondary" : "hover:bg-secondary/60")}>
         <ChannelAvatar s={s} size={24} ring={false} className={cn(!s.live && "opacity-50")} />
         <span className={cn("min-w-0 flex-1 truncate", s.live ? "text-foreground" : "text-muted-foreground")}>{s.name}</span>
-        <span className={cn("text-xs text-muted-foreground", s.live && "font-mono tabular")}>{s.live ? compact(s.viewers) : "Offline"}</span>
+        {!s.live && <span className="sr-only">Offline</span>}
       </NavLink>
     </li>
   );
@@ -209,12 +208,12 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
   const more = "mt-1 h-8 px-2 text-xs font-medium text-muted-foreground hover:text-foreground";
 
   return (
-    <nav aria-label="Channels and categories" className="flex flex-col gap-6 text-sm">
+    <nav aria-label="Channels" className="flex flex-col gap-6 text-sm">
       {user && followed.length > 0 && (
         <section>
           <h2 className={h}>Following</h2>
-          <ul className="space-y-0.5">{followed.slice(0, moreFollowed ? 20 : 6).map((s) => <Row key={s.handle} s={s} />)}</ul>
-          {followed.length > 6 && <button onClick={() => setMoreFollowed((v) => !v)} className={more}>{moreFollowed ? "Show less" : `Show ${followed.length - 6} more`}</button>}
+          <ul className="space-y-0.5">{followed.slice(0, moreFollowed ? 20 : 7).map((s) => <Row key={s.handle} s={s} />)}</ul>
+          {followed.length > 7 && <button onClick={() => setMoreFollowed((v) => !v)} className={more}>{moreFollowed ? "Show less" : "Show more"}</button>}
         </section>
       )}
       <section>
@@ -222,20 +221,6 @@ function SideNav({ onNavigate, categories: showCats = true }: { onNavigate?: () 
         <ul className="space-y-0.5">{recommended.slice(0, moreLive ? 12 : 5).map((s) => <Row key={s.handle} s={s} />)}</ul>
         <button onClick={() => setMoreLive((v) => !v)} className={more}>{moreLive ? "Show less" : "Show more"}</button>
       </section>
-      {showCats && <section>
-        <h2 className={h}>Categories</h2>
-        <ul className="space-y-0.5">
-          {topCats.map((c) => (
-            <li key={c.slug}>
-              <NavLink to={`/category/${c.slug}`} onClick={onNavigate} className={({ isActive }) => cn("flex h-9 items-center justify-between gap-2 rounded-md px-2 hover:bg-secondary/60", isActive && "bg-secondary")}>
-                <span className="truncate">{c.name}</span>
-                <span className="font-mono text-xs tabular text-muted-foreground">{compact(categoryStats(c.slug).viewers)}</span>
-              </NavLink>
-            </li>
-          ))}
-          <li><Link to="/browse?tab=categories" onClick={onNavigate} className="flex h-9 items-center rounded-md px-2 text-label hover:bg-secondary/60 hover:text-foreground">All 20</Link></li>
-        </ul>
-      </section>}
     </nav>
   );
 }
@@ -295,12 +280,11 @@ export default function SiteLayout() {
           <Button asChild variant="ghost" size="icon" className="lg:hidden" aria-label="Search"><Link to="/search"><Search className="h-5 w-5" /></Link></Button>
           {user ? (
             <>
-              {user.role === "creator" && <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex"><Link to="/studio"><Clapperboard /> Studio</Link></Button>}
-              {user.role === "admin" && <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex"><Link to="/admin"><Shield /> Admin</Link></Button>}
+              {user.role === "creator" && <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex"><Link to="/studio"><Clapperboard /> Studio</Link></Button>}
+              {user.role === "admin" && <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex"><Link to="/admin"><Shield /> Admin</Link></Button>}
               <BalancePill balance={balance} onAdd={() => walletUI.open("add")} />
               {/* Phones keep only search, wallet and avatar; notifications live in the menu, theme in Settings. */}
-              <span className="hidden lg:contents"><ThemeToggle /></span><span className="hidden md:contents"><NotificationsMenu /></span>
-              <Button asChild variant="ghost" size="icon" aria-label="Messages" className="hidden lg:inline-flex"><Link to="/messages"><MessageSquare className="h-5 w-5" /></Link></Button>
+              <span className="hidden md:contents"><NotificationsMenu /></span>
               <AccountMenu />
             </>
           ) : (
@@ -330,7 +314,7 @@ export default function SiteLayout() {
                   <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>
-              <div className="pt-4"><SideNav onNavigate={() => setMenuOpen(false)} categories={false} /></div>
+              <div className="pt-4"><SideNav onNavigate={() => setMenuOpen(false)} /></div>
             </div>
             {/* Signed in: sign out lives only in the avatar menu (top right). */}
             {!user && (

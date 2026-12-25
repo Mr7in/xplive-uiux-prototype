@@ -22,7 +22,7 @@ import { ChannelAvatar, ClosingLine, Odds } from "@/components/xp";
 import { streamerByHandle } from "@/data/streamers";
 import { Button } from "@/components/ui/button";
 import { RollingNumber } from "@/components/moments";
-import { cn, fmt, fmtUSD2, timeLeft } from "@/lib/utils";
+import { cn, fmtUSD2, timeLeft } from "@/lib/utils";
 
 const AMOUNTS = [1, 5, 10, 25, 50];
 const yn = (s: Side) => (s === "YES" ? "Yes" : "No");
@@ -256,7 +256,6 @@ export function PredictionDock({ handle, className }: { handle: string; classNam
             <h2 className="font-display text-lg font-semibold leading-6 text-balance md:text-xl md:leading-7">{m.question}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm leading-5 text-label">
               <span role="timer" className={cn(secs <= 30 && "text-warn")}>Closes in <span className="font-mono tabular">{timeLeft(secs)}</span></span>
-              <span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(m.predictors)}</span> predictions</span>
               {open.length > 1 && <><span aria-hidden>·</span><button type="button" onClick={() => { setQid(open[(at + 1) % open.length].id); setSide(null); }} className="font-medium text-foreground underline-offset-4 hover:underline">Next ({at + 1} of {open.length})</button></>}
             </p>
           </div>
@@ -297,39 +296,32 @@ export function PredictionDock({ handle, className }: { handle: string; classNam
   );
 }
 
+/** Time left, in words you can read at a glance. Seconds only show in the last minute. */
+const soon = (secs: number) => (secs < 60 ? `${secs} s` : `${Math.ceil(secs / 60)} min`);
+
 /**
- * Open predictions: one dense row per open question across all live streams, soonest to close first.
- * The row opens the stream; Yes / No open it with that side already picked in the prediction dock.
- * Used on Home (under the live streams) and as the whole of /markets.
+ * Open predictions, soonest to close first. A row is only the question and the time left (iteration 16):
+ * the stream, the odds and Yes / No are one tap away, on the stream itself.
+ * `only` limits it to some channels (category page).
  */
-export function OpenPredictionsList({ limit, exclude }: { limit?: number; exclude?: string }) {
-  const { markets, positions, user } = useStore();
+export function OpenPredictionsList({ limit, only }: { limit?: number; only?: string[] }) {
+  const { markets, user } = useStore();
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
-  const open = markets.filter((m) => m.status === "open" && m.handle !== exclude && m.handle !== user?.channel).sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0)).slice(0, limit);
-  if (!open.length) return <p className="border-y py-5 text-label">No open predictions this minute. Streams ask new ones all the time.</p>;
+  const open = markets.filter((m) => m.status === "open" && (!only || only.includes(m.handle)) && m.handle !== user?.channel).sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0)).slice(0, limit);
+  if (!open.length) return <p className="py-4 text-label">No open predictions right now</p>;
   return (
-    <ul className="divide-y border-y">
+    <ul className="-mx-2">
       {open.map((m) => {
         const st = streamerByHandle(m.handle);
-        const mine = user ? positions.filter((p) => p.marketId === m.id && p.tx !== "failed").length : 0;
         const secs = m.secondsLeft ?? 0;
-        const side = "flex h-10 items-center justify-between rounded-md px-3 text-sm font-semibold transition-colors sm:h-9";
         return (
-          <li key={m.id} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-3 py-3 sm:grid-cols-[minmax(0,1fr)_224px]">
-            <Link to={`/${m.handle}`} className="group flex min-w-0 items-center gap-3">
-              {st && <ChannelAvatar s={st} size={32} ring={false} />}
-              <span className="min-w-0">
-                <span className="line-clamp-2 font-medium leading-5 group-hover:underline">{m.question}</span>
-                <span className="mt-0.5 block truncate text-sm leading-5 text-muted-foreground">
-                  {st?.name ?? m.handle} · <span className={cn(secs <= 30 && "text-warn")}>closes in <span className="font-mono text-xs tabular">{timeLeft(secs)}</span></span>{mine > 0 && <span className="text-foreground"> · you predicted</span>}
-                </span>
-              </span>
+          <li key={m.id}>
+            <Link to={`/${m.handle}`} className="flex min-h-16 items-center gap-4 rounded-lg px-2 py-3 hover:bg-secondary/60">
+              {st && <ChannelAvatar s={st} size={36} ring={false} />}
+              <span className="min-w-0 flex-1 text-base font-medium leading-6">{m.question}</span>
+              <span className={cn("shrink-0 text-sm tabular text-muted-foreground", secs <= 30 && "text-warn")}><span className="sr-only">Closes in </span>{soon(secs)}</span>
             </Link>
-            <div className="grid grid-cols-2 gap-2">
-              <Link to={`/${m.handle}?side=yes`} className={cn(side, "bg-yes-tint text-yes hover:bg-yes/25")}>Yes <Odds m={m} side="YES" className="text-xs" /></Link>
-              <Link to={`/${m.handle}?side=no`} className={cn(side, "bg-no-tint text-no hover:bg-no/25")}>No <Odds m={m} side="NO" className="text-xs" /></Link>
-            </div>
           </li>
         );
       })}

@@ -31,14 +31,14 @@ const TABS: { v: MStatus; label: string; empty: string }[] = [
 export default function Markets() {
   usePageMeta("Open predictions", "Every open yes or no prediction on xp.live.");
   const { markets } = useStore();
+  const [results, setResults] = React.useState(false);
   return (
-    <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[720px] px-4 py-8 md:px-8">
       <PageTitle title="Open predictions" />
       <div className="mt-6"><OpenPredictionsList /></div>
-      <section className="mt-12">
-        <h2 className="mb-3 font-display text-xl font-semibold">Recent results</h2>
-        <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
-      </section>
+      {/* Public results stay available for anyone who wants to check them, but out of the way. */}
+      <Button variant="outline" className="mt-8" aria-expanded={results} onClick={() => setResults(!results)}>{results ? "Hide results" : "Recent results"}</Button>
+      {results && <div className="mt-4"><Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} /></div>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function MyPredictionsPage() {
   const auth = useAuthDialog();
   const [params, setParams] = useSearchParams();
   return (
-    <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[720px] px-4 py-8 md:px-8">
       <PageTitle title="My predictions" />
       {user
         ? <MyPredictions group={params.get("group")} onGroup={(g) => setParams({ group: g })} />

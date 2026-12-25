@@ -108,87 +108,84 @@ const lastEvent = ({ p, m }: Row) => Math.max(at(p.placedMinsAgo, p.placedAt), m
 type View = "active" | "done";
 
 /**
- * My predictions (iteration 11): where your money is, in one sentence, then two lists.
- * Active = still open or waiting for a result or payout. Finished = won, lost or refunded.
- * Deposits, withdrawals and every other transaction are in the Wallet.
+ * My predictions (iteration 16). Rows are grouped by status, so the status is said once and not on every row.
+ * A row is the question, your side and one number: what you get if you are right, or what you won or lost.
+ * Stake, stream and timeline are on the prediction's own page.
  */
 export function MyPredictions({ group, onGroup }: { group: string | null; onGroup: (g: View) => void }) {
   const rows = useMyRows();
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(tick, 1000); return () => window.clearInterval(t); }, []);
 
-  const active = rows.filter((r) => groupOf(r) !== "done").sort((a, b) => Number(b.m.status === "open") - Number(a.m.status === "open") || lastEvent(b) - lastEvent(a));
-  const done = rows.filter((r) => groupOf(r) === "done").sort((a, b) => lastEvent(b) - lastEvent(a));
+  const byTime = (a: Row, b: Row) => lastEvent(b) - lastEvent(a);
+  const active = rows.filter((r) => groupOf(r) !== "done").sort(byTime);
+  const done = rows.filter((r) => groupOf(r) === "done").sort(byTime);
   const view: View = group === "done" ? "done" : group ? "active" : active.length || !done.length ? "active" : "done";
-  const list = view === "active" ? active : done;
-  const staked = active.reduce((a, r) => a + r.p.amount, 0);
-  const net = done.reduce((a, r) => a + (r.o.key === "won" ? r.o.back - r.p.amount : r.o.key === "lost" ? -r.p.amount : 0), 0);
+  const open = active.filter((r) => r.m.status === "open").sort((a, b) => (a.m.secondsLeft ?? 0) - (b.m.secondsLeft ?? 0));
+  const settled = active.filter((r) => r.m.status !== "open" && r.o.key === "challenge");
+  const waiting = active.filter((r) => !open.includes(r) && !settled.includes(r));
 
   if (!rows.length) {
     return <EmptyState icon={Trophy} title="No predictions yet" body="Pick Yes or No under any live stream." action={<Button asChild><Link to="/markets">See open predictions</Link></Button>} />;
   }
   return (
     <>
-      <p className="mt-2 text-label">
-        {view === "active"
-          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "prediction" : "predictions"}</> : "Nothing active right now"
-          : <>Won and lost so far: <b className={cn("font-mono tabular", net > 0 ? "text-neon" : "text-foreground")}>{net >= 0 ? "+" : "−"}{fmtUSD2(Math.abs(net))}</b> USDC</>}
-      </p>
       <Tabs value={view} onValueChange={(v) => onGroup(v as View)} className="mt-5">
         <PillTabsList aria-label="My predictions">
-          <PillTabsTrigger value="active">Active <span className="ml-1.5 font-mono text-xs tabular opacity-70">{active.length}</span></PillTabsTrigger>
-          <PillTabsTrigger value="done">Finished <span className="ml-1.5 font-mono text-xs tabular opacity-70">{done.length}</span></PillTabsTrigger>
+          <PillTabsTrigger value="active">Active</PillTabsTrigger>
+          <PillTabsTrigger value="done">Finished</PillTabsTrigger>
         </PillTabsList>
       </Tabs>
-      <div className="mt-4">
-        {list.length
-          ? <ul className="divide-y border-y">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
-          : <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} />}
-      </div>
+      {view === "active" ? (
+        active.length ? (
+          <div className="mt-8 space-y-8">
+            <Rows title="Open" note="If you’re right" rows={open} />
+            <Rows title="Waiting for result" note={open.length ? undefined : "If you’re right"} rows={waiting} />
+            <Rows title="Result is in" rows={settled} />
+          </div>
+        ) : <EmptyState icon={Trophy} title="No active predictions" />
+      ) : done.length ? <div className="mt-6"><Rows rows={done} /></div> : <EmptyState icon={Trophy} title="Nothing finished yet" />}
     </>
   );
 }
 
-/** One short status for a row. The stage tabs already say which group it is in. */
-function shortStatus({ p, m, o }: Row): { label: string; tone?: "neon" | "warn" | "muted" } {
-  if (p.tx === "submitting" || p.tx === "recorded") return { label: "Confirming" };
-  switch (o.key) {
-    case "failed": return { label: "Not placed", tone: "muted" };
-    case "open": return { label: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
-    case "awaiting": return { label: "Waiting for result" };
-    case "challenge": return m.outcome === p.side ? { label: `Won · paid at ${clock(challengeEnds(m))}`, tone: "neon" } : { label: "Lost", tone: "muted" };
-    case "held": return { label: "Under review", tone: "warn" };
-    case "won": return { label: "Won", tone: "neon" };
-    case "lost": return { label: "Lost", tone: "muted" };
-    default: return { label: "Refunded" };
-  }
+function Rows({ title, note, rows }: { title?: string; note?: string; rows: Row[] }) {
+  if (!rows.length) return null;
+  return (
+    <section aria-label={title}>
+      {title && <div className="mb-1 flex justify-between gap-4 text-sm text-muted-foreground"><h2 className="font-sans font-normal tracking-normal">{title}</h2>{note && <span>{note}</span>}</div>}
+      <ul className="-mx-2">{rows.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
+    </section>
+  );
+}
+
+/** Only what the group heading does not already say. */
+function extra({ p, m, o }: Row): { label: string; tone?: "warn" } | null {
+  if (p.tx === "submitting" || p.tx === "recorded") return { label: "confirming" };
+  if (o.key === "open") { const s = m.secondsLeft ?? 0; return { label: s < 60 ? `${s} s left` : `${Math.ceil(s / 60)} min left`, tone: s <= 30 ? "warn" : undefined }; }
+  if (o.key === "held") return { label: "under review", tone: "warn" };
+  if (o.key === "challenge" && m.outcome === p.side) return { label: `paid at ${clock(challengeEnds(m))}` };
+  if (o.key === "failed") return { label: "not placed" };
+  if (o.key === "refunded") return { label: "refunded" };
+  return null;
 }
 
 function PredictionRow({ r }: { r: Row }) {
   const { p, m, o } = r;
-  const s = streamerByHandle(m.handle);
-  const st = shortStatus(r);
-  const pending = p.tx === "submitting" || p.tx === "recorded";
-  const losing = o.key === "lost" || (o.key === "challenge" && m.outcome !== p.side);
+  const x = extra(r);
+  const won = o.key === "won" || (o.key === "challenge" && m.outcome === p.side);
+  const lost = o.key === "lost" || (o.key === "challenge" && m.outcome !== p.side);
   return (
     <li>
-      <Link to={`/predictions/${p.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_192px_160px] md:gap-x-6">
-        <span className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
-          {s && <ChannelAvatar s={s} size={32} ring={false} className="shrink-0" />}
-          <span className="min-w-0">
-            <span className="line-clamp-2 font-medium leading-5">{m.question}</span>
-            <span className="block text-xs text-muted-foreground">{s?.name}</span>
+      <Link to={`/predictions/${p.id}`} className="flex min-h-16 items-center gap-6 rounded-lg px-2 py-3 hover:bg-secondary/60">
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-medium leading-6">{m.question}</span>
+          <span className="block text-sm leading-5 text-muted-foreground">
+            <span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span>{x && <span className={cn(x.tone === "warn" && "text-warn")}>, {x.label}</span>}
           </span>
         </span>
-        <span className={cn("flex items-center gap-2 pl-11 text-sm md:pl-0", st.tone === "neon" ? "font-semibold text-neon" : st.tone === "warn" ? "text-warn" : st.tone === "muted" ? "text-muted-foreground" : "text-label")}>
-          {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.label}
-        </span>
-        <span className="text-right font-mono text-sm tabular">
-          {o.key === "failed" ? <span className="text-muted-foreground">–</span>
-            : o.key === "won" ? <b className="text-neon">+{fmtUSD2(o.back - p.amount)}</b>
-            : losing ? <span className="text-muted-foreground">−{fmtUSD2(p.amount)}</span>
-            : o.key === "refunded" ? <span>{fmtUSD2(p.amount)}</span>
-            : <><span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span> {fmtUSD2(p.amount)} <span className="text-muted-foreground">→</span> <b>{fmtUSD2(o.back)}</b></>}
+        <span className={cn("shrink-0 font-mono text-base tabular", won && "text-neon", (lost || o.key === "failed") && "text-muted-foreground")}>
+          {o.key === "failed" ? "0.00" : won ? `+${fmtUSD2(o.back - p.amount)}` : lost ? `−${fmtUSD2(p.amount)}` : o.key === "refunded" ? fmtUSD2(p.amount) : fmtUSD2(o.back)}
         </span>
       </Link>
     </li>
