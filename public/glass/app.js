@@ -7,7 +7,8 @@ const cd = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600)
 const clock = t => new Date(t).toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
 const phone = () => innerWidth <= 760;
 const R = Object.fromEntries(STREAMS.map(s => [s.h, s]));
-const pic = (h, big) => `https://i.ytimg.com/vi/${R[h].yt}/${big ? "maxres" : "hq720_"}${R[h].f}.jpg`.replace("hq720_", "maxres");
+const pic = (h, k = "hq") => `https://i.ytimg.com/vi/${R[h].yt}/${k}${R[h].f}.jpg`; // hq 480px cards, mq 320px light, maxres the stream
+const usd = n => `<span class="num">${m2(n)}</span> USDC`;
 const av = (h, s = 40) => `<img class="av" src="a/${h}.svg" width="${s}" height="${s}" alt="">`;
 const P = { home:"M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z", live:"M3 6h13v12H3zM16 10l5-3v10l-5-3", ask:"M12 21a9 9 0 1 0-8-5l-1 5 5-1a9 9 0 0 0 4 1zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 16.500v.01", mine:"M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h6", wallet:"M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7l11-3v3M16 13h.01", search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4 4", x:"M6 6l12 12M18 6L6 18", ok:"M5 13l4.500 4.500L19 7", back:"M15 5l-7 7 7 7", send:"M5 12h14M13 6l6 6-6 6", mic:"M12 15a3 3 0 0 0 3-3V7a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3zM6 12a6 6 0 0 0 12 0M12 18v3", hide:"M4 4h16v16H4zM15 4v16", vol:"M5 10v4h3l4 4V6L8 10zM16 9a4 4 0 0 1 0 6", mute:"M5 10v4h3l4 4V6L8 10zM16 10l5 5M21 10l-5 5", flows:"M5 5h5v5H5zM14 14h5v5h-5zM10 7.500h6.500V14", plus:"M12 5v14M5 12h14", down:"M12 5v14M6 13l6 6 6-6", up:"M12 19V5M6 11l6-6 6 6", bell:"M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 21h4", info:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01" };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -23,6 +24,7 @@ const bal = () => Math.round(S.tx.reduce((a, t) => a + t.a, 0) * 100) / 100;
 const total = q => q.y + q.n, pool = (q, s) => s === "YES" ? q.y : q.n;
 const FEE = .04; // PLACEHOLDER: platform fee on the pool, same as the main prototype
 const odds = (q, s) => pool(q, s) ? total(q) * (1 - FEE) / pool(q, s) : 0;
+const ox = (q, s) => q.y && q.n ? "×" + odds(q, s).toFixed(2) : ""; // no price until both sides have funds
 const est = (q, s, a) => a * (total(q) + a) * (1 - FEE) / (pool(q, s) + a);        // before confirming
 const back = p => { const q = Qof(p.q); return p.amt * total(q) * (1 - FEE) / pool(q, p.side); }; // once it is in the pool
 const Qof = id => Q.find(q => q.id === id), posOf = q => S.pos.find(p => p.q === q.id);
@@ -68,7 +70,7 @@ function skip(q) { q.st === "open" ? close(q) : q.st === "waiting" ? settle(q) :
 
 /* ---------- pieces ---------- */
 const cl = q => `<div class="cl"><i data-cl="${q.id}" style="width:${Math.min(100, left(q) / q.d * 100)}%"></i></div>`;
-const tube = q => { const t = total(q) || 1, k = S.pick?.q === q.id ? S.pick.side : null, b = s => `<button class="${s === "YES" ? "y" : "o"}" data-a="pick" data-q="${q.id}" data-s="${s}" ${k ? `aria-pressed="${k === s}"` : ""} style="flex-grow:${(pool(q, s) / t).toFixed(3)}" data-w="${q.id}${s}"><span>${s === "YES" ? "Yes" : "No"}</span><span class="num" data-o="${q.id}${s}">×${odds(q, s).toFixed(2)}</span></button>`; return `<div class="tube${k ? " has" : ""}">${b("YES")}${b("NO")}</div>`; };
+const tube = q => { const t = total(q) || 1, k = S.pick?.q === q.id ? S.pick.side : null, b = s => `<button class="${s === "YES" ? "y" : "o"}" data-a="pick" data-q="${q.id}" data-s="${s}" ${k ? `aria-pressed="${k === s}"` : ""} style="flex-grow:${(pool(q, s) / t).toFixed(3)}" data-w="${q.id}${s}"><span>${s === "YES" ? "Yes" : "No"}</span><span class="num" data-o="${q.id}${s}">${ox(q, s)}</span></button>`; return `<div class="tube${k ? " has" : ""}">${b("YES")}${b("NO")}</div>`; };
 const chip = s => `<span class="chip ${s === "YES" ? "y" : "o"}">${s === "YES" ? "Yes" : "No"}</span>`;
 const hot = q => left(q) < 30 ? " hot" : "";
 const qrow = q => `<div class="qr${hot(q)}" data-hot="${q.id}"><div><h3>${esc(q.q)}</h3>${cl(q)}<div class="meta"><span>Closes in <span class="num cd" data-cd="${q.id}">${cd(left(q))}</span></span><button class="ln" data-a="rule" data-q="${q.id}">How it is decided</button></div></div>${tube(q)}</div>`;
@@ -76,21 +78,21 @@ function ticket(q) {
   const k = S.pick, a = k.amt, b = bal(), e = est(q, k.side, a), short = !S.user || a > b, max = Math.max(50, Math.min(100, Math.floor(b)));
   if (k.late) return `<h3>This one closed before you confirmed</h3><p class="note" style="margin:8px 0 16px">No funds were taken. The next prediction on this stream opens soon.</p><button class="b" data-a="unpick">Got it</button>`;
   const btn = !S.user ? `<button class="b p big w" data-a="sheet" data-k="signup">Sign up to predict</button>` : a > b ? `<button class="b p big w" data-a="sheet" data-k="fund">Add funds to predict</button>` : `<button class="b p big w" data-a="confirm" ${a >= 1 ? "" : "disabled"}>Predict ${k.side === "YES" ? "Yes" : "No"} for ${m2(a)}</button>`;
-  return qrow(q) + `<div class="tick"><div><label class="amt"><span class="sr">Amount in USDC</span><input id="amt" name="amount" inputmode="decimal" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" value="${a || ""}"><span style="color:var(--t2)">USDC</span></label>
+  return `<button class="ib m-only tx" data-a="unpick" aria-label="Cancel">${I("x")}</button>` + qrow(q) + `<div class="tick"><div class="ain"><label class="amt"><span class="sr">Amount in USDC</span><input id="amt" name="amount" inputmode="decimal" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" value="${a || ""}"><span style="color:var(--t2)">USDC</span></label>
   <input type="range" id="rng" min="1" max="${max}" value="${Math.min(a, max)}" style="--p:${Math.min(a, max) / max * 100}%" aria-label="Amount">
   <div class="quick">${[5, 10, 25, 50].map(n => `<button class="b s" data-a="amt" data-n="${n}">${n}</button>`).join("")}</div></div>
-  <div style="display:grid;gap:14px;align-content:space-between"><dl id="sum">${sum(q, k)}</dl>${btn}</div></div><p class="note" style="margin-top:14px">An estimate until it closes. It moves as others join. <button class="ln" data-a="unpick">Cancel</button></p>`;
+  <div class="aout"><dl id="sum">${sum(q, k)}</dl>${btn}</div></div><p class="note d-only" style="margin-top:14px">An estimate until it closes. It moves as others join. <button class="ln" data-a="unpick">Cancel</button></p>`;
 }
-const sum = (q, k) => `<div class="hi"><dt>Back to you if ${k.side === "YES" ? "Yes" : "No"}</dt><dd class="num">${m2(est(q, k.side, k.amt))}</dd></div><div><dt>Profit</dt><dd class="num">+${m2(est(q, k.side, k.amt) - k.amt)}</dd></div><div><dt>If not, you lose</dt><dd class="num">${m2(k.amt)}</dd></div>${S.user ? `<div><dt>Balance after</dt><dd class="num">${k.amt > bal() ? "not enough" : m2(bal() - k.amt)}</dd></div>` : ""}`;
+const sum = (q, k) => `<div class="hi"><dt>Back to you if ${k.side === "YES" ? "Yes" : "No"}</dt><dd class="num">${m2(est(q, k.side, k.amt))}</dd></div><p class="note m-only">Profit <span class="num">+${m2(est(q, k.side, k.amt) - k.amt)}</span>${S.user && k.amt <= bal() ? `, balance after <span class="num">${m2(bal() - k.amt)}</span>` : ""}. An estimate until it closes.</p><div class="d-only"><dt>Profit</dt><dd class="num">+${m2(est(q, k.side, k.amt) - k.amt)}</dd></div><div class="d-only"><dt>If not, you lose</dt><dd class="num">${m2(k.amt)}</dd></div>${S.user ? `<div class="d-only"><dt>Balance after</dt><dd class="num">${k.amt > bal() ? "not enough" : m2(bal() - k.amt)}</dd></div>` : ""}`;
 const stage = q => ["open","waiting","review","paid"].indexOf(q.st);
 const steps = q => `<ol class="steps">${["Predicted","Closed","Result","Paid"].map((n, i) => { const k = stage(q); const won = posOf(q)?.side === q.res; if (i === 3 && q.res && !won) n = "Finished"; return `<li class="${i === k ? "d at" : i < k ? "d" : i === k + 1 ? "c" : ""}">${n}</li>`; }).join("")}</ol>`;
 function mine(q) {
   const p = posOf(q), won = p.side === q.res, k = q.st;
   const line = k === "open" ? `Closes in <span class="num cd" data-cd="${q.id}">${cd(left(q))}</span>` : k === "waiting" ? `${R[q.h].n} is posting the result` : k === "review" ? (won ? `Paid at ${clock(q.payAt)} unless someone challenges it` : `Final at ${clock(q.payAt)} unless someone challenges it`) : won ? "In your wallet" : "Finished";
-  return `<div class="mine${hot(q)}" data-hot="${q.id}"><div class="qr"><div><h3>${esc(q.q)}</h3><div class="meta">${chip(p.side)}<span class="num">${m2(p.amt)} USDC</span><span>${p.saving ? "Saving your prediction" : line}</span></div></div>
+  return `<div class="mine${hot(q)}" data-hot="${q.id}"><div class="qr"><div><h3>${esc(q.q)}</h3><div class="meta">${chip(p.side)}<span>${usd(p.amt)}</span><span>${p.saving ? "Saving your prediction" : line}</span>${k !== "paid" && !p.saving ? `<button class="ln" data-a="skip" data-q="${q.id}">Preview: skip</button>` : ""}</div></div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><div>${q.res ? `<p class="note">${won ? "Back to you" : "Result was " + (q.res === "YES" ? "Yes" : "No")}</p><p class="num ${won ? "pos" : ""}" style="font-size:28px;font-weight:700">${won ? m2(back(p)) : "0.00"}</p>` : `<p class="note">Back to you if ${p.side === "YES" ? "Yes" : "No"}</p><p class="num pos" style="font-size:28px;font-weight:700" data-bk="${p.id}">${m2(back(p))}</p>`}</div>
   <div style="display:grid;gap:8px"><button class="b s" data-a="detail" data-p="${p.id}">Details</button>${k === "open" ? `<button class="b s" data-a="pick" data-q="${q.id}" data-s="${p.side}">Add more</button>` : k === "paid" ? `<button class="b s" data-a="arch" data-q="${q.id}">Done</button>` : ""}</div></div></div>
-  <div style="margin-top:16px">${steps(q)}</div>${k !== "paid" && !p.saving ? `<p class="note" style="margin-top:12px"><button class="ln" data-a="skip" data-q="${q.id}">Preview: skip the wait</button></p>` : ""}</div>`;
+  <div style="margin-top:12px">${steps(q)}</div></div>`;
 }
 function dock(h) {
   if (S.pick && Qof(S.pick.q).h === h) return ticket(Qof(S.pick.q));
@@ -100,14 +102,16 @@ function dock(h) {
   return `<div class="qr"><div><h3>No open prediction right now</h3><p class="meta">${R[h].n} asks during the stream. It will show up here.</p></div><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="b" data-a="past" data-h="${h}">Past results</button><button class="b" data-a="notify" data-h="${h}" aria-pressed="${on}">${I(on ? "ok" : "bell")}${on ? "We'll tell you" : "Tell me when it opens"}</button></div></div>`;
 }
 const msg = m => m.ev ? `<div class="ev"><small>${esc(m.ev)}</small>${esc(m.s)}</div>` : `<div><b style="color:${m.me ? "var(--lime)" : ["#8ff5dc","#cdbcff","#ffb0bd","#ffe29a","#c9d2ff"][m.u.length % 5]}">${esc(m.u)}</b> ${esc(m.s)}</div>`;
-const card = s => { const q = openQs().find(q => q.h === s.h); return `<a class="card" href="#/s/${s.h}"><div class="pic"><img src="${pic(s.h)}" alt="" loading="lazy"><div class="plate g">${av(s.h, 26)}<span>${s.n}</span><span class="num">${vw(s.v)}</span></div></div><h3>${esc(s.t)}</h3><p>${s.g}${q ? `, prediction open <span class="num" data-cd="${q.id}">${cd(left(q))}</span>` : ""}</p></a>`; };
-const oq = q => `<article class="oq g"><a href="#/s/${q.h}" class="pic" aria-label="Watch ${R[q.h].n}"><img src="${pic(q.h)}" alt="" loading="lazy"></a><div class="in"><a href="#/s/${q.h}"><h3>${esc(q.q)}</h3><p class="meta"><span>${R[q.h].n}</span><span class="num cd" data-cd="${q.id}">${cd(left(q))}</span></p></a>${posOf(q) ? `<div class="meta">${chip(posOf(q).side)}<span class="num">${m2(posOf(q).amt)} USDC</span></div>` : tube(q)}</div></article>`;
+const card = s => { const q = openQs().find(q => q.h === s.h); return `<a class="card" href="#/s/${s.h}"><div class="pic"><img src="${pic(s.h)}" alt="" loading="lazy"><div class="plate g cp">${av(s.h, 26)}<span>${s.n}</span><span class="num">${vw(s.v)}</span></div></div><div class="tx2"><h3>${esc(s.t)}</h3><p><span class="m-only">${s.n}, </span>${s.g}${q ? `, prediction open <span class="num" data-cd="${q.id}">${cd(left(q))}</span>` : ""}</p></div></a>`; };
+const oq = q => `<article class="oq g"><a href="#/s/${q.h}" class="pic" aria-label="Watch ${R[q.h].n}"><img src="${pic(q.h)}" alt="" loading="lazy"></a><div class="in"><a href="#/s/${q.h}"><h3>${esc(q.q)}</h3><p class="meta"><span>${R[q.h].n}</span><span class="num cd" data-cd="${q.id}">${cd(left(q))}</span></p></a>${posOf(q) ? `<div class="meta">${chip(posOf(q).side)}<span>${usd(posOf(q).amt)}</span></div>` : tube(q)}</div></article>`;
 const orow = q => `<a class="row" href="#/s/${q.h}">${av(q.h)}<p>${esc(q.q)}</p><span class="num" data-cd="${q.id}">${cd(left(q))}</span></a>`;
 
 function backlog(h) { // what was said before you arrived
-  const l = chatLog[h] ||= []; if (l.seen) return l; l.seen = 1; const q = active(h)[0], c = [...(CHAT[h] || []), ...CHAT._].slice(0, 12).map((s, i) => ({ u:NAMES[(i * 5 + h.length) % NAMES.length], s }));
-  if (q) c.splice(8, 0, { ev:"New prediction", s:q.q }); l.unshift(...c); return l;
+  const l = chatLog[h] ||= []; if (l.seen) return l; l.seen = 1; const q = active(h)[0], c = [...(CHAT[h] || []), ...CHAT._].slice(0, 26).map((s, i) => ({ u:NAMES[(i * 5 + h.length) % NAMES.length], s }));
+  if (q) c.splice(-5, 0, { ev:"New prediction", s:q.q }); l.unshift(...c); return l;
 }
+
+const chatBox = h => `<aside class="chat g" aria-label="Chat"><div class="log" id="log" data-h="${h}">${backlog(h).map(msg).join("")}</div><form class="say" data-f="chat" data-h="${h}"><input id="chatin" name="message" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" aria-label="Chat message" placeholder="${S.user ? "Say something" : "Log in to chat"}"><button type="button" class="b s ph" data-a="sheet" data-k="tip" ${h === ME && S.user ? "hidden" : ""} data-h="${h}">Tip</button><button class="ib" aria-label="Send">${I("send")}</button></form></aside>`;
 
 /* ---------- pages ---------- */
 const route = () => { const p = (location.hash.slice(2) || "home").split("/"); return { p:p[0], a:p[1] }; };
@@ -115,8 +119,8 @@ const HERO = "renoblitz";
 const V = {
   home() {
     const s = R[HERO];
-    return `<section class="hero">${S.user ? "" : `<h1>Watch live. Call what happens next.</h1>`}<div class="who">${av(s.h, 48)}<p><strong>${s.n}</strong><br><span>${esc(s.t)}</span></p><a class="b" style="text-decoration:none" href="#/s/${s.h}">Watch</a></div><div class="dock g" id="dock" data-h="${HERO}" style="max-width:1040px">${dock(HERO)}</div></section>
-    <section class="sec"><header><h2>Live now</h2><a class="ln" href="#/streams">All streams</a></header><div class="grid">${STREAMS.slice(1, 9).map(card).join("")}</div></section>
+    return `<section class="hero">${S.user ? "" : `<h1>Watch live. Call what happens next.</h1>`}<div class="who">${av(s.h, 48)}<p><strong>${s.n}</strong><span>${esc(s.t)}</span></p><a class="b" style="text-decoration:none" href="#/s/${s.h}">Watch</a></div><div class="dock g" id="dock" data-h="${HERO}" style="max-width:1040px">${dock(HERO)}</div></section>
+    <section class="sec"><header><h2>Live now</h2><a class="ln" href="#/streams">All streams</a></header><div class="grid">${STREAMS.slice(1, phone() ? 7 : 9).map(card).join("")}</div></section>
     <section class="sec"><header><h2>Open predictions</h2><a class="ln" href="#/open">All open</a></header><div class="rows two g">${openQs().filter(q => q.h !== HERO).slice(0, phone() ? 4 : 6).map(orow).join("")}</div></section>`;
   },
   streams() {
@@ -127,22 +131,24 @@ const V = {
   mine() {
     if (!S.user) return gate("My predictions", "Log in to see your predictions and where your funds are.");
     const G = [["Open", p => Qof(p.q).st === "open"], ["Waiting for the result", p => Qof(p.q).st === "waiting"], ["Result is in, payout next", p => Qof(p.q).st === "review"], ["Finished", p => Qof(p.q).st === "paid"]];
-    const row = p => { const q = Qof(p.q), won = p.side === q.res; return `<button class="row" data-a="detail" data-p="${p.id}">${av(q.h)}<p>${esc(q.q)}<br><small>${p.side === "YES" ? "Yes" : "No"}, <span class="num">${m2(p.amt)}</span>${q.st === "open" ? `, closes in <span class="num" data-cd="${q.id}">${cd(left(q))}</span>` : q.st === "review" && won ? `, paid at ${clock(q.payAt)}` : ""}</small></p><span class="rt num ${!q.res || won ? "pos" : ""}" ${q.st === "open" ? `data-bk="${p.id}"` : ""} style="font-weight:700">${q.res && !won ? "0.00" : m2(back(p))}</span></button>`; };
-    return `<div class="page" style="max-width:900px"><h1>My predictions</h1>${S.pos.length ? G.map(([n, f]) => { const l = S.pos.filter(f); return l.length ? `<section><h2 class="grp">${n}</h2><div class="rows g">${l.map(row).join("")}</div></section>` : ""; }).join("") + `<p class="note" style="margin:14px 8px">The number on the right is what comes back to you.</p>` : `<div class="empty g"><h2>Nothing here yet</h2><p>Pick a side on any open prediction and follow it here until it is paid.</p><a class="b p" style="text-decoration:none" href="#/open">See open predictions</a></div>`}</div>`;
+    const row = p => { const q = Qof(p.q), won = p.side === q.res, s = p.side === "YES" ? "Yes" : "No";
+      const when = q.st === "open" ? `closes in <span class="num" data-cd="${q.id}">${cd(left(q))}</span>` : q.st === "waiting" ? "waiting for the result" : q.st === "review" ? (won ? `paid at ${clock(q.payAt)}` : `final at ${clock(q.payAt)}`) : new Date(q.paidAt).toLocaleDateString("en-GB", { day:"numeric", month:"short" });
+      return `<button class="row pr" data-a="detail" data-p="${p.id}">${av(q.h)}<p>${esc(q.q)}<br><small><span class="d-only">${R[q.h].n}</span><span class="m-only">${s}, ${when}</span></small></p><span class="d-only">${chip(p.side)}</span><span class="d-only num rt">${m2(p.amt)}</span><span class="d-only when">${when}</span><span class="rt num ${!q.res || won ? "pos" : ""}" ${q.st === "open" ? `data-bk="${p.id}"` : ""} style="font-weight:700">${q.res && !won ? "0.00" : m2(back(p))}</span></button>`; };
+    return `<div class="page"><h1>My predictions</h1>${S.pos.length ? `<div class="row pr ph2 d-only" aria-hidden="true"><span></span><span>Prediction</span><span>Your pick</span><span class="rt">You put in</span><span class="when">Status</span><span class="rt">Back to you</span></div>` + G.map(([n, f]) => { const l = S.pos.filter(f); return l.length ? `<section><h2 class="grp">${n}</h2><div class="rows g">${l.map(row).join("")}</div></section>` : ""; }).join("") + `<p class="note m-only" style="margin:14px 8px">The number on the right is what comes back to you.</p>` : `<div class="empty g"><h2>Nothing here yet</h2><p>Pick a side on any open prediction and follow it here until it is paid.</p><a class="b p" style="text-decoration:none" href="#/open">See open predictions</a></div>`}</div>`;
   },
   wallet() {
     if (!S.user) return gate("Wallet", "Log in to add funds, withdraw and see your history.");
     const day = t => { const d = Math.round((new Date().setHours(0,0,0,0) - new Date(t).setHours(0,0,0,0)) / 864e5); return d === 0 ? "Today" : d === 1 ? "Yesterday" : new Date(t).toLocaleDateString("en-GB", { day:"numeric", month:"long" }); };
     const inplay = S.pos.filter(p => Qof(p.q).st !== "paid").reduce((a, p) => a + p.amt, 0); let d = "";
     const body = [...S.tx].sort((a, b) => b.t - a.t).map(t => { const k = day(t.t), h = k !== d ? `${d ? "</div>" : ""}<h2 class="grp">${d = k}</h2><div class="rows g">` : ""; return h + `<div class="row"><span class="ico">${I(t.k === "won" ? "ok" : t.k === "in" ? "down" : t.k === "wd" ? "up" : "ask")}</span><p>${esc(t.n)}<br><small>${{ won:"Won", in:"Added", out:"Prediction", wd:t.p || "Withdrawal" }[t.k]}, ${clock(t.t)}</small></p><span class="num rt ${t.a > 0 ? "pos" : ""}" style="font-weight:700">${t.a > 0 ? "+" : ""}${m2(t.a)}</span></div>`; }).join("");
-    return `<div class="page"><h1>Wallet</h1><div class="wal"><div>${body ? body + "</div>" : `<div class="empty g"><h2>No history yet</h2><p>Everything you add, predict, win and withdraw is listed here.</p></div>`}</div><aside class="g"><p style="color:var(--t2)">Balance</p><p class="bigb num">${m2(bal())} <span style="font-size:17px;color:var(--t2);letter-spacing:0">USDC</span></p><div style="display:grid;gap:10px"><button class="b p big" data-a="sheet" data-k="fund">Add funds</button><button class="b big" data-a="sheet" data-k="out" ${bal() < 1 ? "disabled" : ""}>Withdraw</button></div>${inplay ? `<dl style="margin-top:20px"><div><dt>In open predictions</dt><dd class="num">${m2(inplay)}</dd></div></dl>` : ""}</aside></div></div>`;
+    return `<div class="page"><h1>Wallet</h1><div class="wal"><div>${body ? body + "</div>" : `<div class="empty g"><h2>No history yet</h2><p>Everything you add, predict, win and withdraw is listed here.</p></div>`}</div><aside class="g"><p style="color:var(--t2)">Balance</p><p class="bigb"><span class="num">${m2(bal())}</span> <span style="font-size:17px;font-weight:500;color:var(--t2)">USDC</span></p><div style="display:grid;gap:10px"><button class="b p big" data-a="sheet" data-k="fund">Add funds</button><button class="b big" data-a="sheet" data-k="out" ${bal() < 1 ? "disabled" : ""}>Withdraw</button></div>${inplay ? `<dl style="margin-top:20px"><div><dt>In open predictions</dt><dd class="num">${m2(inplay)}</dd></div></dl>` : ""}</aside></div></div>`;
   },
   s(h) {
     const s = R[h], f = S.follow.has(h);
-    return `<div class="stream" data-stream="${h}"><section class="low"><div class="who g">${av(h, 44)}<p><strong>${s.n}</strong> <span>${s.g}, <span class="num">${s.v.toLocaleString("en-US")}</span> watching</span><br><span style="color:#fff">${esc(s.t)}</span></p><button class="b s" data-a="follow" data-h="${h}">${f ? "Following" : "Follow"}</button><button class="b s" data-a="sheet" data-k="tip" data-h="${h}">Tip</button><div class="ctl g"><button class="ib" data-a="sound" aria-label="Sound">${I(S.sound ? "vol" : "mute")}</button><button class="ib" data-a="bare" aria-label="Hide or show panels" title="Hide panels">${I("hide")}</button></div></div><div class="dock g" id="dock" data-h="${h}">${dock(h)}</div></section>
-    <aside class="chat g" aria-label="Chat"><div class="log" id="log" data-h="${h}">${backlog(h).map(msg).join("")}</div><form class="say" data-f="chat"><input id="chatin" name="message" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" aria-label="Chat message" placeholder="${S.user ? "Say something" : "Log in to chat"}"><button type="button" class="b s ph" data-a="sheet" data-k="tip" data-h="${h}">Tip</button><button class="ib" aria-label="Send">${I("send")}</button></form></aside></div>`;
+    return `<div class="stream" data-stream="${h}"><section class="low"><div class="who g">${av(h, 44)}<p><strong>${esc(s.t)}</strong><span>${s.n}, ${s.g}, <span class="num">${s.v.toLocaleString("en-US")}</span> watching</span></p><button class="b s" data-a="follow" data-h="${h}">${f ? "Following" : "Follow"}</button><button class="b s" data-a="sheet" data-k="tip" data-h="${h}">Tip</button><div class="ctl g"><button class="ib" data-a="sound" aria-label="Sound">${I(S.sound ? "vol" : "mute")}</button><button class="ib" data-a="bare" aria-label="Hide or show panels" title="Hide panels">${I("hide")}</button></div></div><div class="dock g" id="dock" data-h="${h}">${dock(h)}</div></section>
+    ${chatBox(h)}</div>`;
   },
-  studio() { return `<div class="stream stu"><section class="low"><div class="who">${av(ME)}<p><strong>You are live</strong><br><span><span class="num">842</span> watching, bonus hunt 212</span></p></div></section><aside class="deck g" id="deck">${deck()}</aside></div>`; },
+  studio() { return `<div class="stream stu"><section class="low"><div class="who g">${av(ME, 44)}<p><strong>You are live</strong><span><span class="num">842</span> watching, bonus hunt 212</span></p></div></section><div class="col"><section class="deck g" id="deck">${deck()}</section>${chatBox(ME)}</div></div>`; },
 };
 const gate = (t, d) => `<div class="page"><h1>${t}</h1><div class="empty g"><h2>Log in first</h2><p>${d}</p><button class="b p" data-a="sheet" data-k="login">Log in</button></div></div>`;
 
@@ -202,13 +208,13 @@ const FLOWS = [
 
 /* ---------- drawing ---------- */
 function chrome() {
-  const r = route(), nav = [["home","Home","home"],["streams","Streams","live"],["open",phone() ? "Open" : "Open predictions","ask"],["mine",phone() ? "Mine" : "My predictions","mine"],["wallet","Wallet","wallet"]];
+  const r = route(); $("#top").className = phone() ? "m" : ""; const nav = [["home","Home","home"],["streams","Streams","live"],["open",phone() ? "Open" : "Open predictions","ask"],["mine",phone() ? "Mine" : "My predictions","mine"],["wallet","Wallet","wallet"]];
   const links = nav.map(n => `<a class="n" href="#/${n[0]}" ${r.p === n[0] ? 'aria-current="page"' : ""}>${I(n[2])}<span>${n[1]}</span></a>`).join("");
   const logo = `<a class="logo" href="#/home" aria-label="xp.live home"><span><b>x</b><em>p</em></span><small>.live</small></a>`;
   $("#rail").innerHTML = logo + links + `<div class="faces">${["renoblitz","mirelasun","marblerally"].map(h => `<a href="#/s/${h}" title="${R[h].n} is live" aria-label="${R[h].n} is live">${av(h, 42)}</a>`).join("")}</div><button class="b s fl" style="padding:0" data-a="sheet" data-k="flows">Flows</button>`;
   $("#tabs").innerHTML = links;
   const s = r.p === "s" ? R[r.a] : null, keep = document.activeElement?.id === "find";
-  if (!keep) $("#top").innerHTML = `<a class="back" style="text-decoration:none" href="#/streams">${I("back")}${s ? av(s.h, 32) + `<span>${s.n}</span>` : "<span>Streams</span>"}</a>${s && phone() ? `<button class="b s g" data-a="follow" data-h="${s.h}">${S.follow.has(s.h) ? "Following" : "Follow"}</button>` : ""}${phone() ? logo : ""}<label class="srch g">${I("search")}<span class="sr">Search</span><input id="find" type="search" name="q" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" readonly onfocus="this.readOnly=false" placeholder="Creator or game" value="${esc(S.search)}"></label><div class="r g">${phone() ? `<button class="ib" data-a="sheet" data-k="flows" aria-label="Preview flows">${I("flows")}</button>` : ""}${S.user ? `<a class="bal" style="text-decoration:none" href="#/wallet" aria-label="Wallet balance"><span class="num" id="bal" style="font-weight:700">${m2(bal())}</span></a><button class="ib" data-a="sheet" data-k="account" aria-label="Account">${av("me", 36)}</button>` : `${phone() ? "" : `<button class="b" style="background:none;box-shadow:none" data-a="sheet" data-k="login">Log in</button>`}<button class="b x ${S.pick ? "" : "p"}" data-a="sheet" data-k="signup">Sign up</button>`}</div>`;
+  if (!keep) $("#top").innerHTML = `<a class="back" style="text-decoration:none" href="#/streams">${I("back")}${s ? av(s.h, 32) + `<span>${s.n}</span>` : "<span>Streams</span>"}</a>${s && phone() ? `<button class="b s g" data-a="follow" data-h="${s.h}">${S.follow.has(s.h) ? "Following" : "Follow"}</button>` : ""}${phone() ? logo + `<button class="ln fl2" data-a="sheet" data-k="flows">Flows</button>` : ""}<label class="srch g">${I("search")}<span class="sr">Search</span><input id="find" type="search" name="q" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" readonly onfocus="this.readOnly=false" placeholder="Creator or game" value="${esc(S.search)}"></label><div class="r g">${S.user ? `<a class="bal" style="text-decoration:none" href="#/wallet" aria-label="Wallet balance"><span class="num" id="bal" style="font-weight:700">${m2(bal())}</span></a><button class="ib" data-a="sheet" data-k="account" aria-label="Account">${av("me", 36)}</button>` : `${phone() ? "" : `<button class="b" style="background:none;box-shadow:none" data-a="sheet" data-k="login">Log in</button>`}<button class="b x ${S.pick ? "" : "p"}" data-a="sheet" data-k="signup">Sign up</button>`}</div>`;
 }
 let shown = "";
 function draw() {
@@ -216,11 +222,12 @@ function draw() {
   document.body.classList.toggle("onstream", r.p === "s"); document.body.classList.toggle("home", r.p === "home" && scrollY < 200); document.body.classList.toggle("lock", (r.p === "s" || r.p === "studio") || !!S.sheet); document.body.classList.toggle("ticketing", r.p === "s" && !!S.pick);
   if (r.p === "s" && shown === key) { $("#dock").innerHTML = dock(r.a); }
   else if (r.p === "studio" && shown === key) $("#deck").innerHTML = deck();
-  else { $("#view").innerHTML = (V[r.p] || V.home)(r.a); if (r.p === "s") $("#log").scrollTop = 1e6; }
-  $(".stream")?.classList.toggle("bare", S.bare);
+  else { $("#view").innerHTML = (V[r.p] || V.home)(r.a); if ($("#log")) $("#log").scrollTop = 1e6; }
+  $(".stream")?.classList.toggle("bare", S.bare); document.body.classList.toggle("wide", S.bare); document.body.classList.toggle("instudio", r.p === "studio");
   if (shown !== key) { scrollTo(0, 0); shown = key; }
   chrome(); drawSheet();
   if (f) { const e = document.getElementById(f); if (e && e !== document.activeElement) { e.focus({ preventScroll:true }); if (sel != null) e.setSelectionRange(sel, sel); } }
+  if (!S.pick && r.p === "s" && !S.bare) document.body.style.setProperty("--low", $(".low").offsetHeight + "px"); // the picture takes whatever the panels leave
   scene(r);
 }
 let lastSheet = "", opener;
@@ -240,12 +247,12 @@ const flash = () => { const b = $("#bal"); if (b) { b.classList.remove("flash");
 /* The stream (PLACEHOLDER: Mux/HLS player) and the light it throws on the page */
 let onAir = "", lit = "", frame;
 function scene(r) {
-  const h = r.p === "s" ? r.a : r.p === "home" ? HERO : r.p === "studio" ? ME : null, st = $("#stage"), light = h || (r.p === "open" ? "mirelasun" : r.p === "wallet" || r.p === "mine" ? "novadrift" : HERO);
+  const h = r.p === "s" ? r.a : r.p === "home" ? HERO : r.p === "studio" ? ME : null, st = $("#stage"), light = h || (r.p === "wallet" || r.p === "mine" ? "novadrift" : HERO);
   st.dataset.m = r.p === "home" ? "hero" : h ? "full" : "none";
-  if (light !== lit) { lit = light; const i = document.createElement("i"); i.style.backgroundImage = `url(${pic(light)})`; $("#amb").append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("on"))); const o = [...$("#amb").children].slice(0, -1); setTimeout(() => o.forEach(x => x.remove()), 1100); }
+  if (light !== lit) { lit = light; const i = document.createElement("i"); i.style.backgroundImage = `url(${pic(light, "mq")})`; $("#amb").append(i); requestAnimationFrame(() => requestAnimationFrame(() => i.classList.add("on"))); const o = [...$("#amb").children].slice(0, -1); setTimeout(() => o.forEach(x => x.remove()), 1100); }
   if ((h || "") !== onAir) {
     onAir = h || ""; st.innerHTML = ""; S.sound = false; if (!h) return;
-    st.style.backgroundImage = `url(${pic(h, 1)})`; const s = R[h];
+    st.style.backgroundImage = `url(${pic(h, "maxres")})`; const s = R[h];
     const p = new URLSearchParams({ autoplay:1, mute:1, controls:0, disablekb:1, fs:0, iv_load_policy:3, playsinline:1, rel:0, loop:1, playlist:s.yt, start:s.at, enablejsapi:1, origin:location.origin });
     st.innerHTML = `<iframe title="${s.n} live video" tabindex="-1" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${s.yt}?${p}"></iframe>`; frame = st.firstChild;
     const f = frame, ping = () => f.contentWindow?.postMessage(JSON.stringify({ event:"listening", id:1, channel:"widget" }), "*"); f.onload = () => [0, 500, 1500, 3000].forEach(t => setTimeout(ping, t));
@@ -273,7 +280,7 @@ const A = {
   notify(d) { if (!S.user) return open("signup"); S.notify.has(d.h) ? S.notify.delete(d.h) : S.notify.add(d.h); draw(); },
   sound(d, b) { S.sound = !S.sound; yt(S.sound ? "unMute" : "mute"); b.innerHTML = I(S.sound ? "vol" : "mute"); }, bare() { S.bare = !S.bare; draw(); },
   only(d) { S.only = !!d.n; draw(); }, clear() { S.search = ""; S.only = false; $("#find").value = ""; draw(); },
-  flow(d) { const f = FLOWS[d.n]; reset(); S.sheet = null; shown = ""; f[3](); const to = "#/" + f[2]; if (location.hash !== to) location.hash = to; else draw(); drawSheet(); },
+  flow(d) { const f = FLOWS[d.n]; reset(); S.sheet = null; shown = ""; f[3](); const to = "#/" + f[2]; if (location.hash !== to) { S.keep = 1; location.hash = to; } else draw(); },
   dur(d) { S.stu.dur = +d.n; draw(); },
   mic() { const s = S.stu; if (s.rec) return; s.rec = 1; s.text = ""; draw(); const t = "Will the next bonus pay over 200x?".split(" "); let i = 0; const go = setInterval(() => { s.text += (i ? " " : "") + t[i++]; if (i === t.length) { clearInterval(go); s.rec = 0; } if (route().p === "studio") draw(); }, 230); /* PLACEHOLDER: speech to text */ },
   askgo() { const s = S.stu; Q.filter(q => q.own).forEach(q => q.arch = true); ask(ME, s.text.trim(), "As shown on stream.", s.dur * 60, { own:1, y:0, n:0 }); s.text = ""; draw(); },
@@ -293,7 +300,7 @@ document.addEventListener("submit", e => {
   e.preventDefault(); const f = e.target.dataset.f, s = S.sheet;
   if (f === "signup") signedIn($("#un").value.trim());
   if (f === "login") { seedHistory(); signedIn(); }
-  if (f === "chat") { const i = $("#chatin"), h = route().a; if (!S.user) return open("signup"); if (i.value.trim()) { say(h, { u:S.user.n, s:i.value.trim(), me:1 }); i.value = ""; $("#log").scrollTop = 1e6; } }
+  if (f === "chat") { const i = $("#chatin"), h = e.target.dataset.h; if (!S.user) return open("signup"); if (i.value.trim()) { say(h, { u:S.user.n, s:i.value.trim(), me:1 }); i.value = ""; $("#log").scrollTop = 1e6; } }
   if (f === "out") { const a = Math.round(parseFloat($("#oa").value.replace(",", ".")) * 100) / 100, to = $("#ow").value.trim(); s.amt = a; s.to = to; s.err = !(a > 0) ? "Enter an amount." : a > bal() ? `You have ${m2(bal())} USDC. Enter that or less.` : !/^0x[0-9a-fA-F]{40}$/.test(to) ? "That is not a Polygon address. It starts with 0x and has 42 characters." : ""; if (!s.err) s.step = S.verified ? 3 : 2; if (s.step === 3) wd(s); draw(); }
   if (f === "code") { if ($("#code").value !== "246810") s.err = 1; else { s.err = 0; s.step = 3; S.verified = 1; wd(s); } draw(); flash(); }
   if (f === "challenge") { const q = Qof(S.pos.find(p => p.id === s.p).q); q.ch = 1; S.sheet = null; toast("Challenge sent. The payout waits until it is checked"); draw(); }
@@ -314,10 +321,10 @@ setInterval(() => {
   }
   all("[data-cd]", e => e.textContent = cd(left(Qof(e.dataset.cd)))); all("[data-cl]", e => { const q = Qof(e.dataset.cl); e.style.width = Math.max(0, Math.min(100, left(q) / q.d * 100)) + "%"; });
   all("[data-hot]", e => { const q = Qof(e.dataset.hot); e.classList.toggle("hot", q.st === "open" && left(q) < 30); });
-  const h = route().p === "s" && route().a; if (h && n % 3 === 0) { const c = [...CHAT._, ...(CHAT[h] || []), ...(CHAT[h] || [])]; say(h, { u:NAMES[Math.random() * NAMES.length | 0], s:c[Math.random() * c.length | 0] }); }
+  const h = $("#log")?.dataset.h; if (h && n % 3 === 0) { const c = [...CHAT._, ...(CHAT[h] || []), ...(CHAT[h] || [])]; say(h, { u:NAMES[Math.random() * NAMES.length | 0], s:c[Math.random() * c.length | 0] }); }
 }, 1000);
 function moved(q) {
-  for (const s of ["YES", "NO"]) { all(`[data-o="${q.id}${s}"]`, e => e.textContent = "×" + odds(q, s).toFixed(2)); all(`[data-w="${q.id}${s}"]`, e => e.style.flexGrow = (pool(q, s) / total(q)).toFixed(3)); }
+  for (const s of ["YES", "NO"]) { all(`[data-o="${q.id}${s}"]`, e => e.textContent = ox(q, s)); all(`[data-w="${q.id}${s}"]`, e => e.style.flexGrow = (pool(q, s) / total(q)).toFixed(3)); }
   all(`[data-pool="${q.id}"]`, e => e.textContent = m2(total(q))); const p = posOf(q); if (p) all(`[data-bk="${p.id}"]`, e => e.textContent = m2(back(p)));
   if (S.pick?.q === q.id && $("#sum")) { $("#sum").innerHTML = sum(q, S.pick); $("#sum .hi dd").classList.add("flash"); }
 }
@@ -326,8 +333,14 @@ function enter() {
   if (r.p === "s" && !R[r.a]) return void (location.hash = "#/streams");
   
   if (S.pick && (r.p !== "s" || Qof(S.pick.q).h !== r.a)) S.pick = null;
-  S.bare = false; $("#toast").innerHTML = ""; draw();
+  S.bare = false; if (S.keep) S.keep = 0; else S.sheet = null; $("#toast").innerHTML = ""; draw();
 }
 addEventListener("hashchange", enter); let wide = phone(); addEventListener("resize", () => { if (wide !== phone()) { wide = phone(); shown = ""; draw(); } });
 reset(); enter();
 addEventListener("scroll", () => document.body.classList.toggle("home", route().p === "home" && scrollY < 200), { passive:true });
+
+/* Phones: pull a sheet down to close it */
+let ty = null;
+addEventListener("touchstart", e => { const s = e.target.closest(".sh"); ty = s && phone() && s.scrollTop <= 0 && !e.target.closest("input") ? e.touches[0].clientY : null; }, { passive:true });
+addEventListener("touchmove", e => { const s = $("#sheet .sh"); if (ty == null || !s) return; const d = e.touches[0].clientY - ty; if (d > 0) s.style.transform = `translateY(${d}px)`; }, { passive:true });
+addEventListener("touchend", e => { const s = $("#sheet .sh"); if (ty == null || !s) return; const d = e.changedTouches[0].clientY - ty; ty = null; if (d > 90) A.shut(); else s.style.transform = ""; });

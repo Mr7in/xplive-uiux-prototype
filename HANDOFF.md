@@ -617,3 +617,11 @@ A second look and layout, built from scratch, to compare with the main prototype
 - **Rules kept:** creator posts the result, 30 minutes to challenge, then paid. 4% fee. Email code once, at the first withdrawal (246810).
 - **Different from DESIGN.md on purpose:** glass, blur and shadows. DESIGN.md still describes the main prototype.
 - `data.js` holds all demo data. `PLACEHOLDER` comments mark what the backend must provide.
+
+### Glass concept, second pass: phone first, desktop fixed (25 Dec 2026)
+
+- **Phone:** the ticket fits on one screen with the confirm button always visible. Amount buttons replace the slider. Streams are rows (picture left, text right). Sheets can be pulled down to close. The balance stays visible on the stream page. The tab bar is hidden on the stream and streamer pages.
+- **Desktop:** the stream is shown whole, with panels around it. Only the open ticket slides over the picture. The panel button gives the full-screen stream.
+- **Tablet and phone on its side** have their own layouts (breakpoints 1000px, 760px, and height under 500px).
+- **My predictions** has columns on desktop. The streamer page has the viewers' chat under the controls.
+- Search, chat, amount and address fields tell password managers not to fill them.

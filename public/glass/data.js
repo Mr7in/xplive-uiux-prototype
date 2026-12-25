@@ -43,7 +43,7 @@ const PAST = {
   kovac:[["Will Kovac's team win the first half?","YES",2210,"18:55"],["Will Kovac get an ace?","NO",1904,"18:31"]],
 };
 const CHAT = {
-  _:["he's so locked in today","first time here, love this","that was close","chat calm down","no way that just happened","clip that","where is everyone from?","hello from Riga","this run is different","I believe","big if true","ok that was clean"],
+  _:["he's so locked in today","first time here, love this","that was close","chat calm down","no way that just happened","clip that","where is everyone from?","hello from Riga","this run is different","I believe","big if true","ok that was clean","good evening everyone","how long is the stream today?","my heart rate right now","that angle though","ha, called it","someone make this a poster","just got home, what did I miss?","nothing, sit down","this is my favourite part","wait for it","told you all"],
   renoblitz:["rotate left, zone is closing","storm is pulling top side","he always wins from this spot","19 left, easy","shields first Reno","don't push the bus team"],
   "sophie-carter":["the light is unreal right now","is that the old lighthouse?","wind sounds rough","day 9 and still smiling","bring a warmer jacket tomorrow"],
 };
