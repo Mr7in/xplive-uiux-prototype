@@ -57,7 +57,7 @@ export function positionOutcome(m: Market, p: Position) {
   const est = backToYou(m, p);
   const stage = stageOf(m);
   if (p.tx === "failed") return { key: "failed", label: "Not placed", back: 0, line: "Nothing left your balance" };
-  if (stage === "open") return { key: "open", label: "Answers open", back: est, line: `Estimated ${fmtUSDC(est)} back if ${p.side} wins` };
+  if (stage === "open") return { key: "open", label: "Prediction open", back: est, line: `Estimated ${fmtUSDC(est)} back if ${p.side} wins` };
   if (stage === "result") return { key: "awaiting", label: "Waiting for the result", back: est, line: `${fmtUSDC(est)} back if ${p.side} wins (locked)` };
   if (stage === "void") return { key: "refunded", label: "Refunded", back: p.amount, line: `${fmtUSDC(p.amount)} returned` };
   if (stage === "held") return { key: "held", label: "Under review", back: est, line: "A challenge is being reviewed. Payouts wait until it is decided." };
@@ -257,7 +257,7 @@ export function StageBar({ m, labels = false, className }: { m: Market; labels?:
   if (stage === "void") return labels ? <p className={cn("text-xs text-muted-foreground", className)}>Cancelled · stakes refunded</p> : null;
   // Index of the step that is happening now. Paid = every step done.
   const cur = stage === "open" ? 0 : stage === "result" ? 1 : stage === "paid" ? 4 : 2;
-  const text = stage === "open" ? "Answers open" : stage === "result" ? "Answers closed · waiting for the result" : stage === "challenge" ? `Result ${m.outcome} · final at ${clock(challengeEnds(m))}` : stage === "held" ? "Result under review" : `Paid ${clock(paidAt(m)!)}`;
+  const text = stage === "open" ? "Prediction open" : stage === "result" ? "Prediction closed · waiting for the result" : stage === "challenge" ? `Result ${m.outcome} · final at ${clock(challengeEnds(m))}` : stage === "held" ? "Result under review" : `Paid ${clock(paidAt(m)!)}`;
   return (
     <div className={className} role="img" aria-label={`Progress: ${text}`}>
       <div className="grid grid-cols-4 gap-1">

@@ -67,7 +67,7 @@ export default function Category() {
 
       {catMarkets.length > 0 && (
         <section className="mt-12">
-          <SectionHeader title={`Bets in ${c.name}`} href="/markets" />
+          <SectionHeader title={`Predictions in ${c.name}`} href="/markets" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{catMarkets.map((m) => <MarketCard key={m.id} m={m} />)}</div>
         </section>
       )}

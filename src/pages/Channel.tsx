@@ -11,7 +11,7 @@ import { videoFor } from "@/data/videos";
 import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptyState } from "@/components/xp";
 import { StreamChat } from "@/components/StreamChat";
 import { AskBar } from "@/components/deck";
-import { BetDock, ChannelPredictions } from "@/components/predict";
+import { PredictionDock, ChannelPredictions } from "@/components/predict";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -192,7 +192,7 @@ export default function Channel() {
   const lower = (
     <Tabs defaultValue={runs ? "predictions" : "about"}>
       <TabsList>
-        {runs && <TabsTrigger value="predictions">Earlier bets</TabsTrigger>}
+        {runs && <TabsTrigger value="predictions">Earlier predictions</TabsTrigger>}
         <TabsTrigger value="about">About</TabsTrigger>
         <TabsTrigger value="schedule">Schedule</TabsTrigger>
         <TabsTrigger value="videos">Past streams</TabsTrigger>
@@ -202,7 +202,7 @@ export default function Channel() {
       <TabsContent value="about">
         <div className="grid gap-8 md:grid-cols-3">
           <div className="md:col-span-2"><h3 className="mb-2 font-display font-semibold">About {s.name}</h3><p className="text-label">{s.bio}</p><p className="mt-3 text-sm text-muted-foreground">Streams in {s.language} from {s.country}.</p></div>
-          <div><h3 className="mb-2 font-display font-semibold">Channel rules</h3><ol className="list-decimal space-y-1 pl-4 text-sm text-label"><li>Be kind to the creator and each other.</li><li>No spam, links or begging for tips.</li><li>Bet talk is welcome, harassment over results isn’t.</li></ol></div>
+          <div><h3 className="mb-2 font-display font-semibold">Channel rules</h3><ol className="list-decimal space-y-1 pl-4 text-sm text-label"><li>Be kind to the creator and each other.</li><li>No spam, links or begging for tips.</li><li>Prediction talk is welcome, harassment over results isn’t.</li></ol></div>
         </div>
       </TabsContent>
       <TabsContent value="schedule">
@@ -229,8 +229,8 @@ export default function Channel() {
       <div className="grid xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-5 px-4 py-4 md:px-6 xl:py-5">
           {!(theatre && wide) && <Player s={s} theatre={false} onTheatre={() => setTheatre(true)} className={cn("max-md:sticky max-md:top-14 max-md:z-30 max-md:-mx-4 max-md:-mt-4 max-md:rounded-none", docked && "md:rounded-b-none")} />}
-          {/* The bet dock is part of the picture: no gap between it and the video. */}
-          {docked && <BetDock handle={s.handle} className={cn("!mt-0 max-md:-mx-4 md:rounded-b-xl", theatre && wide && "md:rounded-t-xl")} />}
+          {/* The prediction dock is part of the picture: no gap between it and the video. */}
+          {docked && <PredictionDock handle={s.handle} className={cn("!mt-0 max-md:-mx-4 md:rounded-b-xl", theatre && wide && "md:rounded-t-xl")} />}
           {header}
           {!wide && rail}
           {lower}

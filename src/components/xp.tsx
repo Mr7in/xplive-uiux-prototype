@@ -71,9 +71,9 @@ export function StreamThumb({ s, className, children, frame }: { s: Streamer; cl
 }
 
 /**
- * The closing line: a thin line that drains while a bet is open and turns amber for the last 30 seconds.
- * It is the one signature detail of the viewer site, so it only ever means "a bet is open and closing".
- * PLACEHOLDER: the API should send how long the bet was open for; here it is rounded up from the time left when first seen.
+ * The closing line: a thin line that drains while a prediction is open and turns amber for the last 30 seconds.
+ * It is the one signature detail of the viewer site, so it only ever means "a prediction is open and closing".
+ * PLACEHOLDER: the API should send how long the prediction was open for; here it is rounded up from the time left when first seen.
  */
 const openedFor = new Map<string, number>();
 export function ClosingLine({ m, className }: { m: Pick<Market, "id" | "secondsLeft">; className?: string }) {
@@ -96,7 +96,7 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
   const cat = categoryBySlug(s.category)!;
   const { markets } = useStore();
   const st = channelState(s.handle, markets);
-  const bet = s.live && st.kind === "open" ? st.m : null;
+  const live = s.live && st.kind === "open" ? st.m : null;
   // Hover preview like a real streaming site: after a short dwell, play the live video muted.
   const [preview, setPreview] = React.useState(false);
   const timer = React.useRef<number>();
@@ -111,7 +111,7 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
           <span className="absolute left-2 top-2 rounded-sm bg-black/80 px-2 py-0.5 text-white">
             {s.live ? <ViewerCount n={s.viewers} className="text-xs" /> : <span className="text-xs">Offline</span>}
           </span>
-          {bet && <ClosingLine m={bet} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />}
+          {live && <ClosingLine m={live} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />}
         </Thumb>
       </Link>
       <div className="flex gap-3">
@@ -121,7 +121,7 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
           <p className="mt-0.5 truncate text-sm text-label">
             <Link to={`/${s.handle}`} className="hover:text-foreground">{s.name}</Link> · <Link to={`/category/${cat.slug}`} className="hover:text-foreground">{cat.name}</Link>
           </p>
-          {bet && <p className="mt-0.5 text-sm text-muted-foreground">Bet closes in <span className="font-mono text-xs tabular">{timeLeft(bet.secondsLeft ?? 0)}</span></p>}
+          {live && <p className="mt-0.5 text-sm text-muted-foreground">Prediction closes in <span className="font-mono text-xs tabular">{timeLeft(live.secondsLeft ?? 0)}</span></p>}
         </div>
       </div>
     </div>

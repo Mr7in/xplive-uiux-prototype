@@ -106,7 +106,7 @@ export function QuestionCard({ m, className, showMine = true }: { m: Market; cla
             ? <Button size="lg" variant="outline" className="mt-2 w-full" onClick={() => ui.open("add")}>Add funds</Button>
             : (
               <Button size="lg" className="mt-2 w-full" onClick={() => guard(() => { predict(m.id, side, amount); setSide(null); })}>
-                Bet {yn(side)} · win <span className="font-mono tabular">{fmtUSD2(estimateBack(m, side, amount))}</span>
+                Predict {yn(side)} · win <span className="font-mono tabular">{fmtUSD2(estimateBack(m, side, amount))}</span>
               </Button>
             )}
         </>
@@ -127,7 +127,7 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
   const all = markets.filter((m) => m.handle === handle);
   const open = hideOpen ? [] : all.filter((m) => m.status === "open").sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0));
   const past = all.filter((m) => m.status !== "open").sort((a, b) => closedAt(b) - closedAt(a)).slice(0, 10);
-  if (!open.length && !past.length) return <p className="py-10 text-center text-sm text-muted-foreground">{hideOpen && all.length ? "No earlier bets yet." : "No bets on this stream yet."}</p>;
+  if (!open.length && !past.length) return <p className="py-10 text-center text-sm text-muted-foreground">{hideOpen && all.length ? "No earlier predictions yet." : "No predictions on this stream yet."}</p>;
   const h = "mb-3 font-sans text-sm font-semibold tracking-normal text-label";
   return (
     <div className="space-y-8">
@@ -165,19 +165,19 @@ export function ChannelPredictions({ handle, hideOpen }: { handle: string; hideO
 }
 
 /**
- * The bet dock (iteration 14, "scoreboard"). It is attached to the bottom edge of the video, like the
+ * The prediction dock (iteration 14, "scoreboard"). It is attached to the bottom edge of the video, like the
  * score in a sports broadcast, on the stream page and in the home hero:
  *
  *   ▔▔▔▔▔▔▔▔▔▔▔▔ the closing line, draining ▔▔▔▔▔
  *   the question                   [ Yes ×1.55 ] [ No ×2.53 ]
- *   Closes in 1:41 · 214 bets
- *   5 · 10 · 25 · 50 USDC          [ Bet Yes · win 15.50 USDC ]     (after picking a side)
+ *   Closes in 1:41 · 214 predictions
+ *   5 · 10 · 25 · 50 USDC          [ Predict Yes · win 15.50 USDC ]     (after picking a side)
  *
- * Placing a bet turns the line lime: what was bet, what comes back, when the result is due, with
- * "Bet again" and "See my bets". With no open question it says so and points at streams that have one,
+ * Making a prediction turns the line lime: what was prediction, what comes back, when the result is due, with
+ * "Predict again" and "See my predictions". With no open question it says so and points at streams that have one,
  * so nobody has to hunt. PLACEHOLDER: POST /predictions; the confirmation should wait for the API's OK.
  */
-export function BetDock({ handle, className }: { handle: string; className?: string }) {
+export function PredictionDock({ handle, className }: { handle: string; className?: string }) {
   const { markets, positions, user, balance, predict } = useStore();
   const guard = useRequireAuth();
   const ui = useWalletUI();
@@ -200,17 +200,17 @@ export function BetDock({ handle, className }: { handle: string; className?: str
 
   if (done) {
     return (
-      <section aria-label="Bet placed" role="status" className={box}>
+      <section aria-label="Prediction placed" role="status" className={box}>
         <span aria-hidden className="block h-[3px] bg-lime" />
         <div className={cn(pad, "flex flex-wrap items-center gap-x-4 gap-y-3")}>
           <CheckCircle2 className="h-8 w-8 shrink-0 text-neon" strokeWidth={1.5} aria-hidden />
           <div className="min-w-[220px] flex-1">
-            <p className="font-display text-xl font-semibold leading-7 text-neon">Bet placed: {yn(done.side)}, <span className="font-mono tabular">{fmtUSD2(done.amount)}</span> USDC</p>
+            <p className="font-display text-xl font-semibold leading-7 text-neon">Prediction placed: {yn(done.side)}, <span className="font-mono tabular">{fmtUSD2(done.amount)}</span> USDC</p>
             <p className="text-sm leading-5 text-label"><span className="font-mono tabular text-foreground">{fmtUSD2(done.back)}</span> USDC back if it’s {yn(done.side)}. The streamer posts the result.</p>
           </div>
           <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-            <Button variant="outline" onClick={() => setDone(null)}>Bet again</Button>
-            <Button asChild variant="secondary"><Link to="/my-predictions">My bets</Link></Button>
+            <Button variant="outline" onClick={() => setDone(null)}>Predict again</Button>
+            <Button asChild variant="secondary"><Link to="/my-predictions">My predictions</Link></Button>
           </div>
         </div>
       </section>
@@ -222,16 +222,16 @@ export function BetDock({ handle, className }: { handle: string; className?: str
     const waiting = markets.filter((x) => x.handle === handle && x.status !== "open" && mineAll.some((p) => p.marketId === x.id) && ["result", "challenge", "held"].includes(stageOf(x))).sort((a, b) => closedAt(b) - closedAt(a))[0];
     if (waiting) {
       return (
-        <section aria-label="Your bet on this stream" className={cn(box, pad)}>
+        <section aria-label="Your prediction on this stream" className={cn(box, pad)}>
           <p className="font-display text-lg font-semibold leading-snug">{waiting.question}</p>
           <div className="mt-1.5 space-y-0.5">{mineAll.filter((p) => p.marketId === waiting.id).map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><MyLine m={waiting} p={p} /></Link>)}</div>
         </section>
       );
     }
     return (
-      <section aria-label="Bets on this stream" className={cn(box, pad, "flex flex-wrap items-center justify-between gap-3 text-sm")}>
-        <p className="text-label">No open bet on this stream</p>
-        <Link to="/markets" className="font-medium underline underline-offset-4 hover:text-label">See open bets</Link>
+      <section aria-label="Predictions on this stream" className={cn(box, pad, "flex flex-wrap items-center justify-between gap-3 text-sm")}>
+        <p className="text-label">No open prediction on this stream</p>
+        <Link to="/markets" className="font-medium underline underline-offset-4 hover:text-label">See open predictions</Link>
       </section>
     );
   }
@@ -247,7 +247,7 @@ export function BetDock({ handle, className }: { handle: string; className?: str
     setSide(null);
   });
   return (
-    <section aria-label="Bet on this stream" className={box}>
+    <section aria-label="Prediction on this stream" className={box}>
       <ClosingLine m={m} />
       <div className={cn(pad, "space-y-3")}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -255,8 +255,8 @@ export function BetDock({ handle, className }: { handle: string; className?: str
             <h2 className="font-display text-lg font-semibold leading-6 text-balance md:text-xl md:leading-7">{m.question}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm leading-5 text-label">
               <span role="timer" className={cn(secs <= 30 && "text-warn")}>Closes in <span className="font-mono tabular">{timeLeft(secs)}</span></span>
-              <span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(m.predictors)}</span> bets</span>
-              {open.length > 1 && <><span aria-hidden>·</span><button type="button" onClick={() => { setQid(open[(at + 1) % open.length].id); setSide(null); }} className="font-medium text-foreground underline-offset-4 hover:underline">Next bet ({at + 1} of {open.length})</button></>}
+              <span aria-hidden>·</span><span><span className="font-mono tabular">{fmt(m.predictors)}</span> predictions</span>
+              {open.length > 1 && <><span aria-hidden>·</span><button type="button" onClick={() => { setQid(open[(at + 1) % open.length].id); setSide(null); }} className="font-medium text-foreground underline-offset-4 hover:underline">Next ({at + 1} of {open.length})</button></>}
             </p>
           </div>
           <div role="radiogroup" aria-label="Pick a side" className="grid w-full grid-cols-2 gap-2 sm:w-[344px]">
@@ -282,13 +282,13 @@ export function BetDock({ handle, className }: { handle: string; className?: str
               <span className="text-sm text-muted-foreground">USDC</span>
             </div>
             <Button size="lg" onClick={place} className="w-full px-4 sm:w-[344px]">
-              {amount > balance ? "Add funds to bet" : <>Bet {yn(side)}, win <span className="font-mono tabular">{fmtUSD2(win)}</span> USDC</>}
+              {amount > balance ? "Add funds to predict" : <>Predict {yn(side)}, win <span className="font-mono tabular">{fmtUSD2(win)}</span> USDC</>}
             </Button>
           </div>
         )}
         {mine.length > 0 && (
           <div className="space-y-1 text-sm">
-            {mine.map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><span className="text-muted-foreground">Your bet: </span><MyLine m={m} p={p} className="inline" /></Link>)}
+            {mine.map((p) => <Link key={p.id} to={`/predictions/${p.id}`} className="block hover:underline"><span className="text-muted-foreground">Your prediction: </span><MyLine m={m} p={p} className="inline" /></Link>)}
           </div>
         )}
       </div>
@@ -297,16 +297,16 @@ export function BetDock({ handle, className }: { handle: string; className?: str
 }
 
 /**
- * Open bets: one dense row per open question across all live streams, soonest to close first.
- * The row opens the stream; Yes / No open it with that side already picked in the bet dock.
+ * Open predictions: one dense row per open question across all live streams, soonest to close first.
+ * The row opens the stream; Yes / No open it with that side already picked in the prediction dock.
  * Used on Home (under the live streams) and as the whole of /markets.
  */
-export function OpenBetsList({ limit, exclude }: { limit?: number; exclude?: string }) {
+export function OpenPredictionsList({ limit, exclude }: { limit?: number; exclude?: string }) {
   const { markets, positions, user } = useStore();
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
   const open = markets.filter((m) => m.status === "open" && m.handle !== exclude && m.handle !== user?.channel).sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0)).slice(0, limit);
-  if (!open.length) return <p className="border-y py-5 text-label">No open bets this minute. Streams ask new ones all the time.</p>;
+  if (!open.length) return <p className="border-y py-5 text-label">No open predictions this minute. Streams ask new ones all the time.</p>;
   return (
     <ul className="divide-y border-y">
       {open.map((m) => {
@@ -321,7 +321,7 @@ export function OpenBetsList({ limit, exclude }: { limit?: number; exclude?: str
               <span className="min-w-0">
                 <span className="line-clamp-2 font-medium leading-5 group-hover:underline">{m.question}</span>
                 <span className="mt-0.5 block truncate text-sm leading-5 text-muted-foreground">
-                  {st?.name ?? m.handle} · <span className={cn(secs <= 30 && "text-warn")}>closes in <span className="font-mono text-xs tabular">{timeLeft(secs)}</span></span>{mine > 0 && <span className="text-foreground"> · you bet</span>}
+                  {st?.name ?? m.handle} · <span className={cn(secs <= 30 && "text-warn")}>closes in <span className="font-mono text-xs tabular">{timeLeft(secs)}</span></span>{mine > 0 && <span className="text-foreground"> · you predicted</span>}
                 </span>
               </span>
             </Link>

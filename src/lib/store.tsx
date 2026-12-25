@@ -334,8 +334,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           return m;
         });
-        // Mock only: a live demo stream never stays without an open bet for long. 20 s after its last
-        // question closed it asks the next one, so a tester always finds something to bet on.
+        // Mock only: a live demo stream never stays without an open prediction for long. 20 s after its last
+        // question closed it asks the next one, so a tester always finds something to predict.
         // PLACEHOLDER: in production questions come from the streamer's control deck.
         const fresh: Market[] = [];
         for (const h of DEMO_HANDLES) {

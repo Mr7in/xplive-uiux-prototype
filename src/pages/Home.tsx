@@ -1,4 +1,4 @@
-import { BetDock, OpenBetsList } from "@/components/predict";
+import { PredictionDock, OpenPredictionsList } from "@/components/predict";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -15,8 +15,8 @@ import { Button } from "@/components/ui/button";
 import { cn, compact, compactUSDC, fmt } from "@/lib/utils";
 
 /**
- * Hero (iteration 14): one live stream with its bet attached to the bottom edge, and the next five
- * live streams stacked beside it. Picking one puts it on the main screen. The bet can be placed right here.
+ * Hero (iteration 14): one live stream with its prediction attached to the bottom edge, and the next five
+ * live streams stacked beside it. Picking one puts it on the main screen. The prediction can be placed right here.
  * PLACEHOLDER: GET /featured (editorial or ranked list of live channels).
  */
 function useFeatured() {
@@ -52,7 +52,7 @@ function Hero({ featured }: { featured: Streamer[] }) {
               </span>
             </LivePlayer>
           </Link>
-          <BetDock key={s.handle} handle={s.handle} />
+          <PredictionDock key={s.handle} handle={s.handle} />
           <div className="flex items-center gap-3 border-t px-4 py-3 md:hidden">
             <Link to={`/${s.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
               <ChannelAvatar s={s} size={36} ring={false} />
@@ -103,7 +103,7 @@ export default function Home() {
         <section>
           <SectionHeader title="Following" href="/following" count={followedLive.length} />
           {/* Phones: a compact avatar row instead of four full-width cards. */}
-          <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-1 md:hidden">
+          <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-1 pt-1 md:hidden">
             {followedLive.map((s) => (
               <li key={s.handle} className="shrink-0">
                 <Link to={`/${s.handle}`} className="flex w-16 flex-col items-center gap-1.5 text-center">
@@ -121,11 +121,11 @@ export default function Home() {
 
       <LiveGrid title="More live now" exclude={[featured[0]?.handle, ...followedLive.slice(0, phone ? 99 : 4).map((s) => s.handle)]} limit={phone ? 4 : 8} />
 
-      {/* Streams lead; open bets are a short dense list under them, with the latest results beside it. */}
+      {/* Streams lead; open predictions are a short dense list under them, with the latest results beside it. */}
       <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
         <section>
-          <SectionHeader title="Open bets" href="/markets" />
-          <OpenBetsList limit={phone ? 4 : 6} />
+          <SectionHeader title="Open predictions" href="/markets" />
+          <OpenPredictionsList limit={phone ? 4 : 6} />
         </section>
         <section className="hidden lg:block">
           <SectionHeader title="Latest results" />

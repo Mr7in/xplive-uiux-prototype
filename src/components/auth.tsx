@@ -130,7 +130,7 @@ export function SignInDialog() {
             <div className="flex flex-col justify-between gap-6 bg-lime p-6 text-lime-ink md:min-h-[560px] md:rounded-l-[inherit] md:p-10">
               <p className="font-display text-lg font-semibold tracking-tight">xp.live</p>
               <div>
-                <p className="font-display text-[2rem] font-semibold leading-[1.02] tracking-tight text-balance md:text-[3.25rem]">Bet on what happens in your favourite stream</p>
+                <p className="font-display text-[2rem] font-semibold leading-[1.02] tracking-tight text-balance md:text-[3.25rem]">Predict what happens in your favourite stream</p>
                 <ul className="mt-6 hidden gap-2 text-[15px] font-medium md:grid">
                   <li>A yes or no question, live, while you watch.</li>
                   <li>Pick a side from 1 USDC.</li>
@@ -142,7 +142,7 @@ export function SignInDialog() {
           <div className="grid content-center gap-5 p-6 md:p-10">
             <DialogHeader className="items-start">
               <DialogTitle className="text-2xl">{up ? "Create your account" : "Log in"}</DialogTitle>
-              <DialogDescription className="sr-only">{up ? "Sign up to chat and bet." : "Log in to chat and bet."}</DialogDescription>
+              <DialogDescription className="sr-only">{up ? "Sign up to chat and predict." : "Log in to chat and predict."}</DialogDescription>
             </DialogHeader>
             <AuthForm initial={mode ?? "signin"} onDone={close} />
           </div>

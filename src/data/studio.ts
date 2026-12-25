@@ -43,7 +43,7 @@ export const studioBadges = [
 ];
 
 export const studioRewards = [
-  { name: "Pick the next slot", cost: 5000, redemptions: 31, on: true }, { name: "Choose the bet size (within budget)", cost: 12000, redemptions: 4, on: true },
+  { name: "Pick the next slot", cost: 5000, redemptions: 31, on: true }, { name: "Choose the stake size (within budget)", cost: 12000, redemptions: 4, on: true },
   { name: "Highlight my message", cost: 300, redemptions: 207, on: true }, { name: "Name a bonus hunt", cost: 20000, redemptions: 1, on: false },
 ];
 

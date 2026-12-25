@@ -82,7 +82,7 @@ export default function Wallet() {
   const pending = transfers.filter((t) => t.state === "pending");
   const history = transfers.filter((t) => t.state !== "pending" && isKind(t));
   // Plain words for what each line is. The question follows after the dot.
-  const what = (label: string) => label.replace(/^Prediction · /, "Bet · ").replace(/^Back to you · /, "Won · ").replace(/ \(voided\)$/, "").replace(/^Top-up with (.+) via Circle$/, "Added funds · $1");
+  const what = (label: string) => label.replace(/^Back to you · /, "Won · ").replace(/ \(voided\)$/, "").replace(/^Top-up with (.+) via Circle$/, "Added funds · $1");
 
   const Row = ({ t }: { t: (typeof transfers)[number] }) => {
     const posId = t.marketId && posIds.has(t.id.slice(2)) ? t.id.slice(2) : null;
@@ -104,7 +104,7 @@ export default function Wallet() {
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <p className="font-mono text-5xl font-normal tracking-tight tabular">{fmtUSD2(balance)} <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
-          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "bet" : "bets"}</Link>}
+          {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "prediction" : "predictions"}</Link>}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="lg" onClick={() => ui.open("withdraw")}>Withdraw</Button>
@@ -122,7 +122,7 @@ export default function Wallet() {
       <section className="mt-10" aria-labelledby="tx-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="tx-h" className="font-display text-xl font-semibold">History</h2>
-          <Tabs value={kind} onValueChange={setKind}><PillTabsList>{[["all", "All"], ["funding", "Deposits and withdrawals"], ["predictions", "Bets"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
+          <Tabs value={kind} onValueChange={setKind}><PillTabsList>{[["all", "All"], ["funding", "Deposits and withdrawals"], ["predictions", "Predictions"]].map(([v, l]) => <PillTabsTrigger key={v} value={v}>{l}</PillTabsTrigger>)}</PillTabsList></Tabs>
         </div>
         {history.length
           ? <ul className="divide-y border-y">{history.map((t) => <Row key={t.id} t={t} />)}</ul>

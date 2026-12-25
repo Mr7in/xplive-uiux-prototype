@@ -526,21 +526,21 @@ Chosen from three concepts after Roman's review of iteration 12. The stream is t
 
 ## Iteration 14: "Scoreboard" viewer rebuild (25 Dec 2026)
 
-The video is the page and the bet is attached to its bottom edge, like the score in a sports broadcast. Everything around it is quiet. Routes, store and API needs did not change. Studio, Admin and the control deck did not change.
+The video is the page and the prediction is attached to its bottom edge, like the score in a sports broadcast. Everything around it is quiet. Routes, store and API needs did not change. Studio, Admin and the control deck did not change.
 
 | Area | Now | Files |
 |---|---|---|
-| Closing line | A thin line under the video drains while a bet is open and turns amber for the last 30 seconds. Also on stream thumbnails. It only ever means "a bet is open". | `ClosingLine` in `src/components/xp.tsx` |
-| Bet dock | One row: question and time on the left, Yes / No on the right. Pick a side and the stake row opens under it. After a bet the line turns lime and the dock says "Bet placed". | `BetDock` in `src/components/predict.tsx` |
+| Closing line | A thin line under the video drains while a prediction is open and turns amber for the last 30 seconds. Also on stream thumbnails. It only ever means "a prediction is open". | `ClosingLine` in `src/components/xp.tsx` |
+| Prediction dock | One row: question and time on the left, Yes / No on the right. Pick a side and the stake row opens under it. After a prediction the line turns lime and the dock says "Prediction placed". | `PredictionDock` in `src/components/predict.tsx` |
 | Stream page | Left menu shrinks to a rail of faces (full menu is behind the menu button). Chat is a plain column on the right. The video is about 35% wider at 1440 px. | `SlimNav` in `src/layouts/SiteLayout.tsx`, `src/pages/Channel.tsx` |
-| Home | Big live stream with the same bet dock, five more streams beside it. Then followed streams, more live streams, open bets as a short list, latest results, categories, creators. "Closing soon" is gone because it repeated the open bets list. | `src/pages/Home.tsx` |
-| Streams | One row of controls: kind of stream, "Open bets only", game. | `src/components/LiveGrid.tsx`, `src/pages/Browse.tsx` |
-| My bets, Wallet | Plain rows instead of boxes. On phones the question shows in full. | `src/components/myPredictions.tsx`, `src/pages/Wallet.tsx` |
-| How it works | Follows one bet from question to payout. The "median payout" number is removed because it did not match the 30 minute challenge time. | `src/pages/HowItWorks.tsx` |
-| Words | Viewer screens say "bet" everywhere. Legal pages and page meta still say "predictions". | several |
+| Home | Big live stream with the same prediction dock, five more streams beside it. Then followed streams, more live streams, open predictions as a short list, latest results, categories, creators. "Closing soon" is gone because it repeated the open predictions list. | `src/pages/Home.tsx` |
+| Streams | One row of controls: kind of stream, "Open predictions only", game. | `src/components/LiveGrid.tsx`, `src/pages/Browse.tsx` |
+| My predictions, Wallet | Plain rows instead of boxes. On phones the question shows in full. | `src/components/myPredictions.tsx`, `src/pages/Wallet.tsx` |
+| How it works | Follows one prediction from question to payout. The "median payout" number is removed because it did not match the 30 minute challenge time. | `src/pages/HowItWorks.tsx` |
+| Words | The whole site says "prediction" and "predict". The word "bet" is not used anywhere. This replaces the wording rule in iteration 13. | several |
 
 ### For Igor
 
-- **Backend need:** the closing line needs the total time a bet was open for (for example `opened_at` and `closes_at`). The prototype guesses it.
+- **Backend need:** the closing line needs the total time a prediction was open for (for example `opened_at` and `closes_at`). The prototype guesses it.
 - `PageTitle` is the page title for viewer pages. Studio and Admin keep `PageHeader`.
 - Odds always use the `Odds` component, so there is one format everywhere.

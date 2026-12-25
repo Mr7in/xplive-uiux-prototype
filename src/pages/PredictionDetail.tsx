@@ -34,12 +34,12 @@ export default function PredictionDetail() {
   const [disputing, setDisputing] = React.useState(false);
   const [, tick] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(tick, 1000); return () => window.clearInterval(t); }, []);
-  usePageMeta("My bet");
+  usePageMeta("My prediction");
 
-  if (!user) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="Log in to see your bet" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} /></div>;
+  if (!user) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="Log in to see your prediction" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} /></div>;
   const p = positions.find((x) => x.id === id);
   const m = p && markets.find((x) => x.id === p.marketId);
-  if (!p || !m) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="We can't find this bet" body="It may belong to another account." action={<Button asChild variant="outline"><Link to="/markets">My bets</Link></Button>} /></div>;
+  if (!p || !m) return <div className="mx-auto max-w-3xl px-4 py-16"><EmptyState title="We can't find this prediction" body="It may belong to another account." action={<Button asChild variant="outline"><Link to="/my-predictions">My predictions</Link></Button>} /></div>;
 
   const s = streamerByHandle(m.handle);
   const creator = s?.name ?? m.handle;
@@ -63,12 +63,12 @@ export default function PredictionDetail() {
     ? { title: "Not placed", body: "The transaction didn't go through. Nothing left your wallet.", time: when(placed), state: "stop" }
     : { title: `You picked ${p.side} with ${fmtUSDC(p.amount)}`, body: pending ? <PositionSteps tx={p.tx} /> : `Confirmed on Polygon${testnet}`, time: when(placed), state: pending ? "now" : "done", tx: <TxLink hash={p.txHash} pending={pending} label={`Stake transaction${testnet}`} /> });
   if (p.tx !== "failed") {
-    if (m.status === "open") steps.push({ title: "Bet closes", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
-    else steps.push({ title: "Bet closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
+    if (m.status === "open") steps.push({ title: "Prediction closes", body: <>In <span className="font-mono tabular">{timeLeft(m.secondsLeft ?? 0)}</span>. Your estimated return is {fmtUSDC(o.back)} and moves as others join.</>, state: "now" });
+    else steps.push({ title: "Prediction closed", body: m.status === "voided" ? undefined : `Your return locked at ${fmtUSDC(ifRight)} if ${p.side} wins.`, time: when(closedAt(m)), state: "done" });
 
     if (m.status === "open") steps.push({ title: `${creator} posts the result`, state: "next" });
     else if (m.status === "awaiting") steps.push({ title: `Waiting for ${creator} to post the result`, body: `No result by ${clock(resultDue(m))}: everyone is refunded.`, state: "now" });
-    else if (m.status === "voided") steps.push({ title: "Bet cancelled", body: m.voidReason, time: when(closedAt(m)), state: "done" });
+    else if (m.status === "voided") steps.push({ title: "Prediction cancelled", body: m.voidReason, time: when(closedAt(m)), state: "done" });
     else steps.push({ title: `Result posted: ${m.outcome}`, body: `By ${m.settledByMod ? `${m.settledByMod} (mod)` : creator}. ${m.outcome === p.side ? "That is your pick." : `You picked ${p.side}.`}`, time: when(settledAt(m)), state: "done" });
 
     // Challenge period: 30 minutes after the result, then the result is final.
@@ -90,7 +90,7 @@ export default function PredictionDetail() {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-8 md:px-8">
-      <Link to={`/my-predictions?group=${group === "done" ? "done" : "active"}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My bets</Link>
+      <Link to={`/my-predictions?group=${group === "done" ? "done" : "active"}`} className="inline-flex items-center gap-1.5 text-sm text-label hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My predictions</Link>
 
       <div className="mt-4 flex items-start gap-3">
         {s && <ChannelAvatar s={s} size={44} ring={false} className="shrink-0" />}

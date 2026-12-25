@@ -1,4 +1,4 @@
-import { OpenBetsList } from "@/components/predict";
+import { OpenPredictionsList } from "@/components/predict";
 import * as React from "react";
 import { useAuthDialog } from "@/components/auth";
 import { useSearchParams } from "react-router-dom";
@@ -23,18 +23,18 @@ import { CreatorQuestions, useCreatorTasks, type TaskGroup } from "@/components/
 const TABS: { v: MStatus; label: string; empty: string }[] = [
   { v: "open", label: "Open", empty: "No questions are open right now. They appear here the moment a creator asks one." },
   { v: "awaiting", label: "Awaiting result", empty: "Nothing is waiting on a result." },
-  { v: "settled", label: "Settled", empty: "No settled bets yet" },
+  { v: "settled", label: "Settled", empty: "No settled predictions yet" },
   { v: "voided", label: "Voided", empty: "No voided questions." },
 ];
 
 /** Predictions (iteration 11): every open question on xp.live, one card each. A card opens its stream. */
 export default function Markets() {
-  usePageMeta("Open bets", "Every open yes or no bet on xp.live.");
+  usePageMeta("Open predictions", "Every open yes or no prediction on xp.live.");
   const { markets } = useStore();
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
-      <PageTitle title="Open bets" />
-      <div className="mt-6"><OpenBetsList /></div>
+      <PageTitle title="Open predictions" />
+      <div className="mt-6"><OpenPredictionsList /></div>
       <section className="mt-12">
         <h2 className="mb-3 font-display text-xl font-semibold">Recent results</h2>
         <Ledger rows={markets.filter((m) => m.status === "settled").sort((a, b) => settledAt(b) - settledAt(a)).slice(0, 8)} />
@@ -45,16 +45,16 @@ export default function Markets() {
 
 /** My predictions: the viewer's own list. Logged out, it asks to log in. */
 export function MyPredictionsPage() {
-  usePageMeta("My bets", "Your bets and where your money is.");
+  usePageMeta("My predictions", "Your predictions and where your money is.");
   const { user } = useStore();
   const auth = useAuthDialog();
   const [params, setParams] = useSearchParams();
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 md:px-8">
-      <PageTitle title="My bets" />
+      <PageTitle title="My predictions" />
       {user
         ? <MyPredictions group={params.get("group")} onGroup={(g) => setParams({ group: g })} />
-        : <EmptyState icon={Trophy} title="Log in to see your bets" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />}
+        : <EmptyState icon={Trophy} title="Log in to see your predictions" action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />}
     </div>
   );
 }
@@ -62,12 +62,12 @@ export function MyPredictionsPage() {
 /** Public ledger of settled questions. PLACEHOLDER: aggregates from settled questions and payouts. */
 function Ledger({ rows }: { rows: Market[] }) {
   const [open, setOpen] = React.useState<string | null>(null);
-  if (!rows.length) return <EmptyState icon={Trophy} title="No settled bets yet" />;
+  if (!rows.length) return <EmptyState icon={Trophy} title="No settled predictions yet" />;
   return (
     <div className="overflow-x-auto border-y">
       <table className="w-full min-w-[820px] text-sm">
         <thead className="border-b text-left text-xs text-muted-foreground">
-          <tr><th className="px-4 py-2.5 font-medium">Bet</th><th className="px-3 py-2.5 font-medium">Settled by</th><th className="px-3 py-2.5 font-medium">Result</th><th className="px-3 py-2.5 text-right font-medium">Pool</th><th className="px-3 py-2.5 text-right font-medium">Winners paid</th><th className="px-4 py-2.5 text-right font-medium">Paid</th></tr>
+          <tr><th className="px-4 py-2.5 font-medium">Prediction</th><th className="px-3 py-2.5 font-medium">Settled by</th><th className="px-3 py-2.5 font-medium">Result</th><th className="px-3 py-2.5 text-right font-medium">Pool</th><th className="px-3 py-2.5 text-right font-medium">Winners paid</th><th className="px-4 py-2.5 text-right font-medium">Paid</th></tr>
         </thead>
         <tbody className="divide-y">
           {rows.map((m) => {

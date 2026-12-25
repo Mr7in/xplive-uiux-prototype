@@ -41,15 +41,15 @@ export function statusText({ p, m, o }: Row): { label: string; sub: string; tone
   if (p.tx === "submitting" || p.tx === "recorded") return { label: p.tx === "submitting" ? "Submitting" : "Recorded", sub: "Confirming on Polygon" };
   switch (o.key) {
     case "failed": return { label: "Not placed", sub: "Nothing left your wallet", tone: "muted" };
-    case "open": return { label: "Bet open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
-    case "awaiting": return { label: `Waiting for ${creator}'s result`, sub: `Bet closed ${inline(closedAt(m))} · result due by ${clock(resultDue(m))}` };
+    case "open": return { label: "Prediction open", sub: `Closes in ${timeLeft(m.secondsLeft ?? 0)}` };
+    case "awaiting": return { label: `Waiting for ${creator}'s result`, sub: `Prediction closed ${inline(closedAt(m))} · result due by ${clock(resultDue(m))}` };
     case "challenge": return m.outcome === p.side
       ? { label: "Winning", sub: `Final in ${span(challengeEnds(m) - Date.now())}, if the result stands`, tone: "neon" }
       : { label: "Losing", sub: `Result ${m.outcome} · final in ${span(challengeEnds(m) - Date.now())}`, tone: "muted" };
     case "held": return { label: "Under review", sub: "A challenge is being reviewed", tone: "warn" };
     case "won": return { label: "Won", sub: `Paid to your wallet ${inline(paidAt(m)!)}`, tone: "neon" };
     case "lost": return { label: "Lost", sub: `Result was ${m.outcome}`, tone: "muted" };
-    case "refunded": return { label: "Refunded", sub: "Bet cancelled · stake back in your wallet" };
+    case "refunded": return { label: "Refunded", sub: "Prediction cancelled · stake back in your wallet" };
     default: return { label: o.label, sub: o.line };
   }
 }
@@ -78,7 +78,7 @@ function Money({ v, k, neon, muted }: { v: string; k: string; neon?: boolean; mu
 export function whereIsMyMoney({ p, m, o }: Row): string {
   const creator = streamerByHandle(m.handle)?.name ?? m.handle;
   const stake = fmtUSDC(p.amount);
-  if (o.key === "failed") return `This bet was not placed. Your ${stake} never left your wallet.`;
+  if (o.key === "failed") return `This prediction was not placed. Your ${stake} never left your wallet.`;
   if (p.tx === "submitting" || p.tx === "recorded") return `Your ${stake} is on its way into the pool. This takes a few seconds.`;
   switch (o.key) {
     case "open": return `Your ${stake} is in the pool until the result. It can't be taken back once placed.`;
@@ -89,7 +89,7 @@ export function whereIsMyMoney({ p, m, o }: Row): string {
     case "held": return `Your ${stake} stays in the pool while an admin reviews a challenge. Nobody is paid until they decide.`;
     case "won": return `${fmtUSDC(o.back)} was paid to your xp.live wallet ${inline(paidAt(m)!)}. You can use it or withdraw it.`;
     case "lost": return `The result was ${m.outcome}, so your ${stake} went to the people who picked ${m.outcome}.`;
-    case "refunded": return `The bet was cancelled. Your ${stake} went back to your xp.live wallet.`;
+    case "refunded": return `The prediction was cancelled. Your ${stake} went back to your xp.live wallet.`;
     default: return o.line;
   }
 }
@@ -125,17 +125,17 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
   const net = done.reduce((a, r) => a + (r.o.key === "won" ? r.o.back - r.p.amount : r.o.key === "lost" ? -r.p.amount : 0), 0);
 
   if (!rows.length) {
-    return <EmptyState icon={Trophy} title="No bets yet" body="Pick Yes or No under any live stream." action={<Button asChild><Link to="/markets">See open bets</Link></Button>} />;
+    return <EmptyState icon={Trophy} title="No predictions yet" body="Pick Yes or No under any live stream." action={<Button asChild><Link to="/markets">See open predictions</Link></Button>} />;
   }
   return (
     <>
       <p className="mt-2 text-label">
         {view === "active"
-          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "bet" : "bets"}</> : "Nothing active right now"
+          ? active.length ? <><b className="font-mono tabular text-foreground">{fmtUSD2(staked)}</b> USDC in {active.length} active {active.length === 1 ? "prediction" : "predictions"}</> : "Nothing active right now"
           : <>Won and lost so far: <b className={cn("font-mono tabular", net > 0 ? "text-neon" : "text-foreground")}>{net >= 0 ? "+" : "−"}{fmtUSD2(Math.abs(net))}</b> USDC</>}
       </p>
       <Tabs value={view} onValueChange={(v) => onGroup(v as View)} className="mt-5">
-        <PillTabsList aria-label="My bets">
+        <PillTabsList aria-label="My predictions">
           <PillTabsTrigger value="active">Active <span className="ml-1.5 font-mono text-xs tabular opacity-70">{active.length}</span></PillTabsTrigger>
           <PillTabsTrigger value="done">Finished <span className="ml-1.5 font-mono text-xs tabular opacity-70">{done.length}</span></PillTabsTrigger>
         </PillTabsList>
@@ -143,7 +143,7 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
       <div className="mt-4">
         {list.length
           ? <ul className="divide-y border-y">{list.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
-          : <EmptyState icon={Trophy} title={view === "active" ? "No active bets" : "Nothing finished yet"} />}
+          : <EmptyState icon={Trophy} title={view === "active" ? "No active predictions" : "Nothing finished yet"} />}
       </div>
     </>
   );

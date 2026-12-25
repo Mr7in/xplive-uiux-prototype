@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 /**
  * Live streams with one row of controls: an optional lead (title or group pills), the game (testers
- * chose by game) and "Open bets only", which is off by default.
+ * chose by game) and "Open predictions only", which is off by default.
  */
 export function LiveGrid({ limit, title, lead, exclude, id, query = "", group = "All" }: { limit?: number; title?: string; lead?: React.ReactNode; exclude?: string[]; id?: string; query?: string; group?: string }) {
   const { markets } = useStore();
@@ -30,17 +30,17 @@ export function LiveGrid({ limit, title, lead, exclude, id, query = "", group = 
 
   return (
     <section id={id} aria-label={title ?? "Live streams"}>
-      {/* One row of controls: what kind of stream, which game, only the ones with an open bet. */}
+      {/* One row of controls: what kind of stream, which game, only the ones with an open prediction. */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         {title && <h2 className="font-display text-xl font-semibold">{title} <span className="ml-1 font-mono text-sm font-normal text-muted-foreground">{list.length}</span></h2>}
         {lead}
         <div className="ml-auto flex items-center gap-4 max-sm:ml-0 max-sm:w-full max-sm:justify-between">
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-label">
-            <Switch checked={onlyOpen} onCheckedChange={setOnlyOpen} aria-label="Open bets only" />
-            Open bets only
+            <Switch checked={onlyOpen} onCheckedChange={setOnlyOpen} aria-label="Open predictions only" />
+            Open predictions only
           </label>
           <Select value={games.some((g) => g.slug === game) ? game : "all"} onValueChange={setGame}>
-            <SelectTrigger aria-label="Game" className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Game" className="w-36 sm:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All games</SelectItem>
               {games.map((c) => <SelectItem key={c.slug} value={c.slug}>{c.name}</SelectItem>)}
@@ -52,7 +52,7 @@ export function LiveGrid({ limit, title, lead, exclude, id, query = "", group = 
         <div className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shown.map((s) => <StreamCard key={s.handle} s={s} />)}</div>
       ) : (
         <div className="border-y py-6">
-          <p className="font-medium">No live stream here has an open bet</p>
+          <p className="font-medium">No live stream here has an open prediction</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => setOnlyOpen(false)}>Show all live streams</Button>
         </div>
       )}

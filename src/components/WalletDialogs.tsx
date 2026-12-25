@@ -350,8 +350,8 @@ export function AddFundsDialog({ open, onOpenChange, welcome }: { open: boolean;
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-2xl">{way === "crypto" ? "Deposit in crypto" : way === "card" ? <>Add <span className="tabular">{amt.toFixed(2)}</span> USDC by card</> : welcome ? "Add funds to place your first bet" : "Add funds"}</DialogTitle>
-          <DialogDescription className={cn(way && "sr-only")}>Bets are placed in USDC, a digital dollar. 1 USDC is always 1 US dollar.</DialogDescription>
+          <DialogTitle className="text-2xl">{way === "crypto" ? "Deposit in crypto" : way === "card" ? <>Add <span className="tabular">{amt.toFixed(2)}</span> USDC by card</> : welcome ? "Add funds to make your first prediction" : "Add funds"}</DialogTitle>
+          <DialogDescription className={cn(way && "sr-only")}>Predictions are made in USDC, a digital dollar. 1 USDC is always 1 US dollar.</DialogDescription>
         </DialogHeader>
         {way === null && (
           <>

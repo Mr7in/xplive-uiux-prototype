@@ -138,7 +138,7 @@ function PicWithdraw() {
 
 type Step = { title: string; body: React.ReactNode; pic: React.ReactNode };
 
-/** One bet followed from question to payout. Text in one column, the matching piece of the real UI in the other. */
+/** One prediction followed from question to payout. Text in one column, the matching piece of the real UI in the other. */
 function Steps({ steps }: { steps: Step[] }) {
   return (
     <ol className="divide-y border-y">
@@ -162,9 +162,9 @@ export default function HowItWorks() {
 
   const play: Step[] = [
     { title: "The streamer asks", body: "A yes or no question about the stream, with one rule for how it’s decided.", pic: <PicAsk /> },
-    { title: "You pick a side", body: "Choose Yes or No and a stake. Your payout is an estimate until the bet closes, then it locks.", pic: <PicPick /> },
-    { title: "The streamer posts the result", body: "When the bet closes and it’s decided on stream, the streamer or a mod posts Yes or No.", pic: <PicSettle /> },
-    { title: "30 minutes to challenge", body: "The result is not final yet. Anyone who bet can challenge it. If someone does, payouts wait until a person at xp.live decides.", pic: <PicDispute /> },
+    { title: "You pick a side", body: "Choose Yes or No and a stake. Your payout is an estimate until the prediction closes, then it locks.", pic: <PicPick /> },
+    { title: "The streamer posts the result", body: "When the prediction closes and it’s decided on stream, the streamer or a mod posts Yes or No.", pic: <PicSettle /> },
+    { title: "30 minutes to challenge", body: "The result is not final yet. Anyone who predicted can challenge it. If someone does, payouts wait until a person at xp.live decides.", pic: <PicDispute /> },
     { title: "xp.live pays the winners", body: "When the 30 minutes end, winners share the pool, less a 4% fee (3% platform, 1% streamer). It lands in your wallet.", pic: <PicPaid /> },
   ];
   const money: Step[] = [
@@ -175,19 +175,19 @@ export default function HowItWorks() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
       <header className="max-w-3xl">
-        <h1 className="font-display text-[32px] font-semibold leading-10 md:text-5xl md:leading-[52px]">One bet, from question to payout</h1>
-        <p className="mt-4 text-lg leading-7 text-label">The streamer asks, you pick Yes or No, the streamer posts the result. Anyone who bet has 30 minutes to challenge it before winners are paid.</p>
+        <h1 className="font-display text-[32px] font-semibold leading-10 md:text-5xl md:leading-[52px]">One prediction, from question to payout</h1>
+        <p className="mt-4 text-lg leading-7 text-label">The streamer asks, you pick Yes or No, the streamer posts the result. Anyone who predicted has 30 minutes to challenge it before winners are paid.</p>
         <p className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span><span className="font-mono tabular text-foreground">{fmt(st.settledThisWeek)}</span> results this week</span>
         </p>
       </header>
 
-      <section className="mt-10" aria-label="How a bet plays out"><Steps steps={play} /></section>
+      <section className="mt-10" aria-label="How a prediction plays out"><Steps steps={play} /></section>
 
       <h2 className="mt-16 font-display text-2xl font-semibold">Your money</h2>
       <section className="mt-6" aria-label="Your money"><Steps steps={money} /></section>
 
-      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who posted it and when it was paid, is under <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Open bets</Link>.</p>
+      <p className="mt-16 text-sm text-muted-foreground">Every recent result, with who posted it and when it was paid, is under <Link to="/markets" className="underline underline-offset-2 hover:text-foreground">Open predictions</Link>.</p>
     </div>
   );
 }

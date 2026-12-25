@@ -135,20 +135,20 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
           </div>
         );
       }
-      return <p className="leading-relaxed text-label"><span className="font-semibold text-foreground">{creatorName}</span> opened a bet: {m.question}</p>;
+      return <p className="leading-relaxed text-label"><span className="font-semibold text-foreground">{creatorName}</span> opened a prediction: {m.question}</p>;
     case "mine": {
       const p = positions.find((x) => x.id === e.posId);
       if (!p) return null;
       return (
         <Link to={`/predictions/${p.id}`} className={cn(box, "hover:bg-secondary")}>
-          {about("You bet")}
+          {about("You predicted")}
           {p.tx === "failed" ? <span className="text-muted-foreground">Not placed</span> : <span><b className={tone(p.side)}>{yn(p.side)}</b> {n(p.amount)} <span className="text-muted-foreground">→</span> {n(positionOutcome(m, p).back || estimateBack(m, p.side, p.amount))}</span>}
         </Link>
       );
     }
     case "closed":
       if (owner && st === "result") return <QuestionRow m={m} className="!rounded-xl !px-3" />;
-      return <p className="truncate text-xs text-muted-foreground">Bet closed · {m.question}</p>;
+      return <p className="truncate text-xs text-muted-foreground">Prediction closed · {m.question}</p>;
     case "result":
       return (
         <div className={box}>
@@ -163,7 +163,7 @@ function EventLine({ e, handle, creatorName, plain }: { e: ChatEv; handle: strin
       return p ? <p className="font-semibold text-neon">+{n(positionOutcome(m, p).back)} USDC paid to you</p> : null;
     }
     default:
-      return <p className="text-xs text-muted-foreground">{e.user} bet <b className={tone(e.side!)}>{yn(e.side!)}</b></p>;
+      return <p className="text-xs text-muted-foreground">{e.user} predicted <b className={tone(e.side!)}>{yn(e.side!)}</b></p>;
   }
 }
 

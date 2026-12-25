@@ -15,7 +15,7 @@ export default function Following() {
   if (!user)
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
-        <EmptyState icon={Heart} title="Log in to see who you follow" body="Follow creators to get go-live alerts and see their bets first." action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />
+        <EmptyState icon={Heart} title="Log in to see who you follow" body="Follow creators to get go-live alerts and see their predictions first." action={<Button onClick={() => auth.open("signin")}>Log in</Button>} />
       </div>
     );
   const list = (follows[user.id] ?? []).map((h) => streamerByHandle(h)!).filter(Boolean);
@@ -32,7 +32,7 @@ export default function Following() {
       </section>
       {theirMarkets.length > 0 && (
         <section>
-          <SectionHeader title="Bets on channels you follow" />
+          <SectionHeader title="Predictions on channels you follow" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{theirMarkets.map((m) => <MarketCard key={m.id} m={m} />)}</div>
         </section>
       )}
