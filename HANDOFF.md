@@ -544,3 +544,21 @@ The video is the page and the prediction is attached to its bottom edge, like th
 - **Backend need:** the closing line needs the total time a prediction was open for (for example `opened_at` and `closes_at`). The prototype guesses it.
 - `PageTitle` is the page title for viewer pages. Studio and Admin keep `PageHeader`.
 - Odds always use the `Odds` component, so there is one format everywhere.
+
+
+## Iteration 15: five small interactions (25 Dec 2026)
+
+All in `src/components/moments.tsx`, plain React and Tailwind, no new package. Adapted from UI Moments (MIT). Keep `public/licenses/ui-moments.txt` in the shipped site. Everything respects reduced motion.
+
+| Component | Where | What it does |
+|---|---|---|
+| `RollingNumber` | "win" amount in the prediction dock, header balance, Wallet balance | Digits roll to the new value |
+| `CopyButton` | Deposit address | "Copy" changes to "Copied" with a check |
+| `SwipeConfirm` | Withdraw, phones only | Slide to the end to send. Keyboard and screen readers press it. Desktop keeps a normal button |
+| `CodeInput` | Withdraw, first time only | 6 digit email code. A wrong code shakes and clears |
+| `BellToggle` | Stream page, next to Following | Go-live alerts on or off. On phones it is in the "More" menu |
+
+### For Igor
+
+- **New step:** the first withdrawal asks for an email code once. Sign-up already promised this, but the screen was missing. Backend: send a code, check a code, remember that the email is confirmed. The preview code is 246810.
+- **Backend:** save go-live alerts on or off for each followed channel. Following a channel turns them on.

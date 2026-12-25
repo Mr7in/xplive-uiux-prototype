@@ -21,6 +21,7 @@ import { estimateBack, positionOutcome } from "@/components/trust";
 import { ChannelAvatar, ClosingLine, Odds } from "@/components/xp";
 import { streamerByHandle } from "@/data/streamers";
 import { Button } from "@/components/ui/button";
+import { RollingNumber } from "@/components/moments";
 import { cn, fmt, fmtUSD2, timeLeft } from "@/lib/utils";
 
 const AMOUNTS = [1, 5, 10, 25, 50];
@@ -282,7 +283,7 @@ export function PredictionDock({ handle, className }: { handle: string; classNam
               <span className="text-sm text-muted-foreground">USDC</span>
             </div>
             <Button size="lg" onClick={place} className="w-full px-4 sm:w-[344px]">
-              {amount > balance ? "Add funds to predict" : <>Predict {yn(side)}, win <span className="font-mono tabular">{fmtUSD2(win)}</span> USDC</>}
+              {amount > balance ? "Add funds to predict" : <>Predict {yn(side)}, win <RollingNumber value={fmtUSD2(win)} /> USDC</>}
             </Button>
           </div>
         )}

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell, Check, Flag, Heart, Maximize, Minimize, MoreHorizontal, Pause, Play, Scissors, Settings2, Share2, Volume2, VolumeX, RectangleHorizontal, Gift, CalendarClock } from "lucide-react";
+import { Bell, BellOff, Check, Flag, Heart, Maximize, Minimize, MoreHorizontal, Pause, Play, Scissors, Settings2, Share2, Volume2, VolumeX, RectangleHorizontal, Gift, CalendarClock } from "lucide-react";
 import { usePageMeta } from "@/lib/meta";
 import { useStore } from "@/lib/store";
 import { streamerByHandle, streamers, type Streamer } from "@/data/streamers";
@@ -12,6 +12,7 @@ import { ChannelAvatar, LiveBadge, MarketStatus, StreamThumb, Verified, EmptySta
 import { StreamChat } from "@/components/StreamChat";
 import { AskBar } from "@/components/deck";
 import { PredictionDock, ChannelPredictions } from "@/components/predict";
+import { BellToggle } from "@/components/moments";
 import { useMedia } from "@/lib/useMedia";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
@@ -132,6 +133,20 @@ function Rail({ s, plainQuestions }: { s: Streamer; plainQuestions?: boolean }) 
   );
 }
 
+/** Go-live alerts per channel. Following turns them on. PLACEHOLDER: PATCH /follows/:handle { alerts }. */
+function useAlerts(userId: string | undefined, handle: string) {
+  const key = `xplive.alertsOff.${userId ?? ""}`;
+  const read = (): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } };
+  const [off, setOff] = React.useState(read);
+  React.useEffect(() => { setOff(read()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (on: boolean) => {
+    const next = on ? off.filter((h) => h !== handle) : [...off, handle];
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage blocked */ }
+    setOff(next);
+  };
+  return [!off.includes(handle), set] as const;
+}
+
 export default function Channel() {
   const { handle = "" } = useParams();
   const s = streamerByHandle(handle);
@@ -142,6 +157,7 @@ export default function Channel() {
   const wide = useMedia("(min-width: 1280px)");
   const [tip, setTip] = React.useState(false);
   const [theatre, setTheatre] = React.useState(false);
+  const [alerts, saveAlerts] = useAlerts(user?.id, handle);
   if (!s || !cat) return <NotFound />;
 
   const mine = markets.filter((m) => m.handle === s.handle);
@@ -151,6 +167,8 @@ export default function Channel() {
   const runs = mine.length > 0;
   const docked = !isOwner && s.live;
   const share = () => { try { navigator.clipboard?.writeText(window.location.href); } catch { /* clipboard blocked */ } toast("Link copied"); };
+
+  const setAlerts = (on: boolean) => { saveAlerts(on); toast(on ? `We’ll tell you when ${s.name} goes live` : `Go-live alerts off for ${s.name}`); };
 
   const header = (
     <div className="flex items-center gap-3 md:gap-4">
@@ -173,6 +191,7 @@ export default function Channel() {
               onClick={() => guard(() => { toggleFollow(s.handle); toast(following ? `Unfollowed ${s.name}` : `Following ${s.name}`); })}>
               {following ? <><Heart fill="currentColor" /> <span className="hidden md:inline">Following</span></> : <><Heart /> Follow</>}
             </Button>
+            {following && <BellToggle on={alerts} onChange={setAlerts} label={`Go-live alerts for ${s.name}`} className="hidden md:inline-flex" />}
             <Button variant="outline" className="max-md:h-9 max-md:w-9 max-md:px-0" aria-label="Tip" onClick={() => guard(() => setTip(true))}><Gift /> <span className="hidden md:inline">Tip</span></Button>
           </>
         )}
@@ -182,7 +201,7 @@ export default function Channel() {
           <DropdownMenuContent align="end">
             <DropdownMenuItem className="md:hidden" onSelect={share}><Share2 /> Share</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => guard(() => toast("Report sent", { description: "Our safety team reviews reports within 24 hours." }))}><Flag /> Report channel</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => guard(() => toast("Go-live notifications on", { description: "Preview: no notification is actually sent." }))}><Bell /> Go-live notifications</DropdownMenuItem>
+            {following && !isOwner && <DropdownMenuItem className="md:hidden" onSelect={() => setAlerts(!alerts)}>{alerts ? <BellOff /> : <Bell />} {alerts ? "Turn off go-live alerts" : "Turn on go-live alerts"}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

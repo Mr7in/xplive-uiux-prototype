@@ -12,6 +12,7 @@ import { useStore } from "@/lib/store";
 import { categories, type CategoryGroup } from "@/data/categories";
 import { streamers, streamerByHandle } from "@/data/streamers";
 import { ChannelAvatar, categoryStats } from "@/components/xp";
+import { RollingNumber } from "@/components/moments";
 import { cn, compact, fmtUSD2 } from "@/lib/utils";
 import { NETWORK } from "@/lib/chain";
 import { ThemeToggle } from "@/lib/theme";
@@ -68,30 +69,21 @@ function CategoriesMenu() {
 
 /** Header balance: opens Wallet & predictions in one click; animates once when it changes. */
 function BalancePill({ balance, onAdd }: { balance: number; onAdd: () => void }) {
-  const [shown, setShown] = React.useState(balance);
-  const [flash, setFlash] = React.useState(0);
+  const [flash, setFlash] = React.useState(false);
   const prev = React.useRef(balance);
   React.useEffect(() => {
-    const from = prev.current;
+    if (Math.abs(prev.current - balance) < 0.005) return;
     prev.current = balance;
-    if (Math.abs(from - balance) < 0.005) return;
-    setFlash((n) => n + 1);
-    const start = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / 700);
-      setShown(from + (balance - from) * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    setFlash(true);
+    const t = window.setTimeout(() => setFlash(false), 1100);
+    return () => window.clearTimeout(t);
   }, [balance]);
   return (
     <span className="inline-flex h-9 items-center rounded-lg border text-sm">
       <Link to="/wallet" className="inline-flex h-full items-center gap-1.5 rounded-lg pl-2.5 pr-3 hover:bg-secondary sm:rounded-r-none sm:pl-3 sm:pr-2" aria-label={`Balance ${fmtUSD2(balance)} USDC. Open wallet`}>
         <Wallet className="h-4 w-4 text-label sm:hidden" aria-hidden />
-        <span key={flash} className={cn("rounded font-mono font-semibold tabular sm:px-1", flash > 0 && "flash")}>{fmtUSD2(shown)}</span>
-        <span className="hidden text-xs text-label sm:inline">USDC</span>
+        <span className={cn("rounded sm:px-1", flash && "flash")}><RollingNumber value={fmtUSD2(balance)} className="font-semibold" /></span>
+        <span className="hidden text-xs text-label lg:inline">USDC</span>
       </Link>
       <button onClick={onAdd} className="hidden h-full w-9 place-items-center rounded-r-lg border-l hover:bg-secondary sm:grid" aria-label="Add funds"><Plus className="h-4 w-4" /></button>
     </span>

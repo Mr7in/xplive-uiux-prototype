@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
 import { toast } from "sonner";
-import { AlertTriangle, Check, CheckCircle2, Copy, CreditCard, Droplets, Loader2, Lock, LogOut, Smartphone, Wallet as WalletIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, Droplets, Loader2, Lock, LogOut, Smartphone, Wallet as WalletIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useStore, type FiatMethod, type WalletProvider } from "@/lib/store";
 import { NETWORK, short } from "@/lib/chain";
+import { CodeInput, CopyButton, SwipeConfirm } from "@/components/moments";
+import { useMedia } from "@/lib/useMedia";
 import { cn, fmtUSD2, fmtUSDC } from "@/lib/utils";
 
 type Panel = "add" | "welcome" | "withdraw" | null;
@@ -60,21 +62,11 @@ export function TxLink({ hash, className, pending, label }: { hash: string; clas
 }
 
 function CopyField({ value, label }: { value: string; label: string }) {
-  const [done, setDone] = React.useState(false);
   const ref = React.useRef<HTMLInputElement>(null);
   return (
     <div className="flex gap-2">
       <Input ref={ref} readOnly value={value} aria-label={label} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-      <Button
-        type="button"
-        variant="secondary"
-        onClick={async () => {
-          try { await navigator.clipboard.writeText(value); setDone(true); window.setTimeout(() => setDone(false), 1500); }
-          catch { ref.current?.select(); toast("Press Ctrl+C or ⌘C to copy"); }
-        }}
-      >
-        {done ? <Check /> : <Copy />} {done ? "Copied" : "Copy"}
-      </Button>
+      <CopyButton value={value} onFail={() => { ref.current?.select(); toast("Press Ctrl+C or ⌘C to copy"); }} />
     </div>
   );
 }
@@ -407,13 +399,29 @@ export function AddFundsDialog({ open, onOpenChange, welcome }: { open: boolean;
   );
 }
 
+/**
+ * Sign-up skips the email check, so the first withdrawal asks for it once.
+ * PLACEHOLDER: POST /email/code sends it, POST /email/confirm checks it. Here the code is always 246810.
+ */
+const DEMO_CODE = "246810";
+function useEmailConfirmed(userId?: string) {
+  const key = `xplive.emailConfirmed.${userId ?? ""}`;
+  const read = () => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
+  const [ok, setOk] = React.useState(read);
+  React.useEffect(() => { setOk(read()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [ok, () => { try { localStorage.setItem(key, "1"); } catch { /* storage blocked */ } setOk(true); }] as const;
+}
+
 export function WithdrawDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { balance, payoutAddress, withdraw, transfers } = useStore();
+  const { user, balance, payoutAddress, withdraw, transfers } = useStore();
+  const [emailOk, confirmEmail] = useEmailConfirmed(user?.id);
+  const [asking, setAsking] = React.useState(false);
+  const phone = useMedia("(max-width: 767px) and (pointer: coarse)");
   const [amount, setAmount] = React.useState("");
   const [hash, setHash] = React.useState("");
   const amt = Number(amount) || 0;
   const tx = transfers.find((t) => t.txHash === hash);
-  React.useEffect(() => { if (!open) { setHash(""); setAmount(""); } }, [open]);
+  React.useEffect(() => { if (!open) { setHash(""); setAmount(""); setAsking(false); } }, [open]);
   const ready = payoutAddress?.verified;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -434,6 +442,16 @@ export function WithdrawDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             <p className="text-sm text-muted-foreground">{fmtUSDC(Math.abs(tx.amount))} to <span className="font-mono">{short(payoutAddress!.address)}</span></p>
             <TxLink hash={hash} className="mx-auto" />
           </div>
+        ) : asking ? (
+          <div className="grid gap-4">
+            <p className="text-sm text-label">Enter the 6 digit code we sent to <span className="font-medium text-foreground">{user?.email}</span>. You only do this once.</p>
+            <CodeInput check={(c) => c === DEMO_CODE} onDone={() => { confirmEmail(); setAsking(false); }} />
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <button type="button" className="text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAsking(false)}>Back</button>
+              <button type="button" className="text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => toast("New code sent", { description: "Preview: no email is actually sent." })}>Send a new code</button>
+            </div>
+            <p className="text-xs text-muted-foreground">Preview code: <span className="font-mono">{DEMO_CODE}</span></p>
+          </div>
         ) : (
           <div className="grid gap-4">
             <div className="grid gap-2">
@@ -447,7 +465,9 @@ export function WithdrawDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               <dt className="text-muted-foreground">Network fee</dt><dd className="text-right">Paid by xp.live</dd>
               <dt className="text-muted-foreground">You receive</dt><dd className="text-right font-mono font-bold">{fmtUSDC(amt)}</dd>
             </dl>
-            <Button size="lg" disabled={amt < 5 || amt > balance} onClick={() => setHash(withdraw(amt))}>Withdraw {fmtUSDC(amt)}</Button>
+            {!emailOk ? <Button size="lg" disabled={amt < 5 || amt > balance} onClick={() => setAsking(true)}>Confirm your email</Button>
+              : phone ? <SwipeConfirm disabled={amt < 5 || amt > balance} label="Slide to withdraw" onConfirm={() => setHash(withdraw(amt))} />
+              : <Button size="lg" disabled={amt < 5 || amt > balance} onClick={() => setHash(withdraw(amt))}>Withdraw {fmtUSDC(amt)}</Button>}
             <p className="text-xs text-muted-foreground">Withdrawals over 1,000.00 USDC are reviewed by our team before sending.</p>
           </div>
         )}

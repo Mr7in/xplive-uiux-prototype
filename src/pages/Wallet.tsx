@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useAuthDialog } from "@/components/auth";
 import { NETWORK, short } from "@/lib/chain";
+import { RollingNumber } from "@/components/moments";
 import { cn, fmtUSD2, fmtUSDC } from "@/lib/utils";
 
 function PayoutAddressCard() {
@@ -103,7 +104,7 @@ export default function Wallet() {
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <p className="font-mono text-5xl font-normal tracking-tight tabular">{fmtUSD2(balance)} <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
+          <p className="font-mono text-5xl font-normal tracking-tight tabular"><RollingNumber value={fmtUSD2(balance)} /> <span className="text-lg font-normal text-muted-foreground">USDC</span></p>
           {atStake > 0 && <Link to="/my-predictions" className="mt-2 inline-block text-sm text-label hover:text-foreground">+ <span className="font-mono tabular">{fmtUSD2(atStake)}</span> in {openRows.length} active {openRows.length === 1 ? "prediction" : "predictions"}</Link>}
         </div>
         <div className="flex gap-2">
