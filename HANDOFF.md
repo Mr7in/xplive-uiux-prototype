@@ -604,3 +604,16 @@ Iteration 16 made phones calm but left desktop empty, and the menu changed from 
 | Stream cards | With face and game | Title and name |
 
 - **Bug fixed:** logging in while on the Wallet page crashed it (a React hook ran after an early return).
+
+
+## Glass concept at /glass/ (25 Dec 2026)
+
+A second look and layout, built from scratch, to compare with the main prototype. It does not replace it and shares no code with it.
+
+- **Where:** `public/glass/` (plain HTML, CSS and JS, no build step). Live at `ui.xplive.site/glass/`.
+- **Idea:** the stream fills the screen and the panels are glass on top of it. On other pages the stream's own picture, blurred, colours the background.
+- **Yes / No bar:** each side is as wide as its share of the pool.
+- **Flows:** open `/glass/#/flow/1` to `/glass/#/flow/8`, or press Flows. 1 first visit, 2 first prediction, 3 predict with a balance, 4 follow it to the payout, 5 my predictions, 6 withdraw, 7 stream with no prediction, 8 streamer.
+- **Rules kept:** creator posts the result, 30 minutes to challenge, then paid. 4% fee. Email code once, at the first withdrawal (246810).
+- **Different from DESIGN.md on purpose:** glass, blur and shadows. DESIGN.md still describes the main prototype.
+- `data.js` holds all demo data. `PLACEHOLDER` comments mark what the backend must provide.
