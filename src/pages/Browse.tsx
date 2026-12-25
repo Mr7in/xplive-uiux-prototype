@@ -21,7 +21,7 @@ export default function Browse() {
   const liveNow = byWatched.filter((c) => streamers.some((s) => s.live && s.category === c.slug));
   const cats = filter.startsWith("group:") ? byWatched.filter((c) => c.group === filter.slice(6)) : byWatched;
   return (
-    <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-6">
       <PageTitle title="Streams" />
       <Tabs value={tab} onValueChange={(v) => { setFilter("all"); setParams(v === "categories" ? { tab: "categories" } : {}); }} className="mt-4">
         <div className="mb-6 flex items-center justify-between gap-4 border-b">

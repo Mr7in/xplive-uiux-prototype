@@ -138,7 +138,7 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
       </Tabs>
       {view === "active" ? (
         active.length ? (
-          <div className="mt-8 space-y-8">
+          <div className="mt-8 space-y-8 md:space-y-12">
             <Rows title="Open" note="If you’re right" rows={open} />
             <Rows title="Waiting for result" note={open.length ? undefined : "If you’re right"} rows={waiting} />
             <Rows title="Result is in" rows={settled} />
@@ -149,11 +149,17 @@ export function MyPredictions({ group, onGroup }: { group: string | null; onGrou
   );
 }
 
+const COLS = "md:grid md:grid-cols-[minmax(0,1fr)_140px_160px_120px] md:gap-6";
+
 function Rows({ title, note, rows }: { title?: string; note?: string; rows: Row[] }) {
   if (!rows.length) return null;
   return (
     <section aria-label={title}>
-      {title && <div className="mb-1 flex justify-between gap-4 text-sm text-muted-foreground"><h2 className="font-sans font-normal tracking-normal">{title}</h2>{note && <span>{note}</span>}</div>}
+      <div className={cn("mb-1 justify-between gap-4 text-sm text-muted-foreground md:border-b md:pb-2", title ? "flex" : "hidden", COLS)}>
+        <h2 className="font-sans font-normal tracking-normal md:font-medium md:text-foreground">{title}</h2>
+        <span className="hidden md:block">Your pick</span><span className="hidden md:block" />
+        <span className={cn("text-right", !note && "max-md:hidden")}>{note ?? (title === "Waiting for result" ? "If you’re right" : "Won or lost")}</span>
+      </div>
       <ul className="-mx-2">{rows.map((r) => <PredictionRow key={r.p.id} r={r} />)}</ul>
     </section>
   );
@@ -170,21 +176,29 @@ function extra({ p, m, o }: Row): { label: string; tone?: "warn" } | null {
   return null;
 }
 
+/** Phones: question, side, one number. Desktop has the width, so stream, stake and time get their own columns. */
 function PredictionRow({ r }: { r: Row }) {
   const { p, m, o } = r;
+  const s = streamerByHandle(m.handle);
   const x = extra(r);
   const won = o.key === "won" || (o.key === "challenge" && m.outcome === p.side);
   const lost = o.key === "lost" || (o.key === "challenge" && m.outcome !== p.side);
+  const side = <span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span>;
+  const time = x?.label ?? (o.key === "awaiting" ? `due by ${clock(resultDue(m))}` : groupOf(r) === "done" ? when(lastEvent(r)) : "");
   return (
     <li>
-      <Link to={`/predictions/${p.id}`} className="flex min-h-16 items-center gap-6 rounded-lg px-2 py-3 hover:bg-secondary/60">
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-medium leading-6">{m.question}</span>
-          <span className="block text-sm leading-5 text-muted-foreground">
-            <span className={p.side === "YES" ? "text-yes" : "text-no"}>{p.side === "YES" ? "Yes" : "No"}</span>{x && <span className={cn(x.tone === "warn" && "text-warn")}>, {x.label}</span>}
+      <Link to={`/predictions/${p.id}`} className={cn("flex min-h-16 items-center gap-6 rounded-lg px-2 py-3 hover:bg-secondary/60", COLS)}>
+        <span className="flex min-w-0 flex-1 items-center gap-4">
+          {s && <ChannelAvatar s={s} size={36} ring={false} className="hidden shrink-0 md:block" />}
+          <span className="min-w-0">
+            <span className="block text-base font-medium leading-6">{m.question}</span>
+            <span className="block text-sm leading-5 text-muted-foreground md:hidden">{side}{x && <span className={cn(x.tone === "warn" && "text-warn")}>, {x.label}</span>}</span>
+            <span className="hidden text-sm leading-5 text-muted-foreground md:block">{s?.name}</span>
           </span>
         </span>
-        <span className={cn("shrink-0 font-mono text-base tabular", won && "text-neon", (lost || o.key === "failed") && "text-muted-foreground")}>
+        <span className="hidden md:block">{side} <span className="font-mono text-sm tabular text-label">{fmtUSD2(p.amount)}</span></span>
+        <span className={cn("hidden text-sm text-muted-foreground first-letter:uppercase md:block", x?.tone === "warn" && "text-warn")}>{time}</span>
+        <span className={cn("shrink-0 text-right font-mono text-base tabular", won && "text-neon", (lost || o.key === "failed") && "text-muted-foreground")}>
           {o.key === "failed" ? "0.00" : won ? `+${fmtUSD2(o.back - p.amount)}` : lost ? `−${fmtUSD2(p.amount)}` : o.key === "refunded" ? fmtUSD2(p.amount) : fmtUSD2(o.back)}
         </span>
       </Link>

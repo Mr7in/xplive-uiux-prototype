@@ -21,7 +21,7 @@ export default function Following() {
   const live = list.filter((s) => s.live).sort((a, b) => b.viewers - a.viewers);
   const offline = list.filter((s) => !s.live);
   return (
-    <div className="mx-auto max-w-[1600px] space-y-8 px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[1600px] space-y-8 px-4 py-8 md:px-6">
       <PageTitle title="Following" />
       <section>
         {live.length ? <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{live.map((s) => <StreamCard key={s.handle} s={s} />)}</div>

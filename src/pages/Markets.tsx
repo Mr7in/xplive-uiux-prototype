@@ -33,7 +33,7 @@ export default function Markets() {
   const { markets } = useStore();
   const [results, setResults] = React.useState(false);
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-6">
       <PageTitle title="Open predictions" />
       <div className="mt-6"><OpenPredictionsList /></div>
       {/* Public results stay available for anyone who wants to check them, but out of the way. */}
@@ -50,7 +50,7 @@ export function MyPredictionsPage() {
   const auth = useAuthDialog();
   const [params, setParams] = useSearchParams();
   return (
-    <div className="mx-auto max-w-[720px] px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 py-8 md:px-6">
       <PageTitle title="My predictions" />
       {user
         ? <MyPredictions group={params.get("group")} onGroup={(g) => setParams({ group: g })} />

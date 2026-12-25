@@ -1,7 +1,7 @@
 import { AiMarkIcon } from "@/components/ai";
 import * as React from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, CircleHelp, Clapperboard, Compass, LogOut, Menu, MessageSquare, Search, Settings, Shield, Plus, Trophy, User, Wallet, LifeBuoy, History } from "lucide-react";
+import { Bell, ChevronDown, CircleHelp, Clapperboard, Compass, Home, ListChecks, LogOut, Menu, MessageSquare, Radio, Search, Settings, Shield, Plus, Timer, Trophy, User, Wallet, LifeBuoy, History } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +21,12 @@ import { notifications } from "@/data/viewer";
 import { CreatorTaskBanner, CreatorTaskWatcher, useCreatorNotifications, type TaskNotification } from "@/components/creatorTasks";
 import { SignInDialog, useAuthDialog } from "@/components/auth";
 
-/** Top bar (iteration 11): where the streams are, where the open questions are, and your own predictions. */
-const navLinks = [
-  { to: "/browse", label: "Streams", icon: Trophy, mine: false },
-  { to: "/markets", label: "Open predictions", icon: Trophy, mine: false },
-  { to: "/my-predictions", label: "My predictions", icon: CircleHelp, mine: true },
+/** The main places. Same list, same order, in the desktop left menu and in the phone menu (iteration 17). */
+const NAV = [
+  { to: "/", label: "Home", icon: Home, mine: false },
+  { to: "/browse", label: "Streams", icon: Radio, mine: false },
+  { to: "/markets", label: "Open predictions", icon: Timer, mine: false },
+  { to: "/my-predictions", label: "My predictions", icon: ListChecks, mine: true },
 ];
 
 const groups: CategoryGroup[] = ["Games", "Casino", "IRL", "Sports"];
@@ -185,7 +186,12 @@ function AccountMenu() {
   );
 }
 
-function SideNav({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * Left menu. On desktop it is on every page and always holds the same things: the main places, who you follow,
+ * who else is live. `slim` is the collapsed version of exactly that list: icons and faces, no text.
+ * In the phone menu (`places={false}`) the sheet lists the main places itself.
+ */
+function SideNav({ onNavigate, slim, places = true }: { onNavigate?: () => void; slim?: boolean; places?: boolean }) {
   const { user, follows, markets } = useStore();
   const predictionOpen = new Set(markets.filter((m) => m.status === "open").map((m) => m.handle));
   const [moreFollowed, setMoreFollowed] = React.useState(false);
@@ -193,62 +199,56 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   const followed = user ? (follows[user.id] ?? []).map((h) => streamerByHandle(h)!).filter(Boolean).sort((a, b) => Number(b.live) - Number(a.live) || b.viewers - a.viewers) : [];
   const followedSet = new Set(followed.map((s) => s.handle));
   // Streams with a prediction open come first, so the left menu leads to something to predict.
-  const recommended = streamers.filter((s) => s.live && !followedSet.has(s.handle)).sort((a, b) => Number(predictionOpen.has(b.handle)) - Number(predictionOpen.has(a.handle)) || b.viewers - a.viewers);
+  const others = streamers.filter((s) => s.live && !followedSet.has(s.handle)).sort((a, b) => Number(predictionOpen.has(b.handle)) - Number(predictionOpen.has(a.handle)) || b.viewers - a.viewers);
 
-  const Row = ({ s }: { s: (typeof streamers)[number] }) => (
+  const item = (active: boolean) => cn("flex items-center rounded-lg", slim ? "h-11 w-11 justify-center" : "h-9 gap-3 px-2 max-lg:h-11", active ? "bg-secondary text-foreground" : "hover:bg-secondary/60");
+  const Channel = ({ s }: { s: (typeof streamers)[number] }) => (
     <li>
-      <NavLink to={`/${s.handle}`} onClick={onNavigate} className={({ isActive }) => cn("flex h-9 items-center gap-3 rounded-md px-2 max-lg:h-11", isActive ? "bg-secondary" : "hover:bg-secondary/60")}>
-        <ChannelAvatar s={s} size={24} ring={false} className={cn(!s.live && "opacity-50")} />
-        <span className={cn("min-w-0 flex-1 truncate", s.live ? "text-foreground" : "text-muted-foreground")}>{s.name}</span>
-        {!s.live && <span className="sr-only">Offline</span>}
+      <NavLink to={`/${s.handle}`} onClick={onNavigate} title={slim ? s.name : undefined} aria-label={slim ? s.name : undefined} className={({ isActive }) => item(isActive)}>
+        <ChannelAvatar s={s} size={slim ? 30 : 24} ring={false} className={cn(!s.live && "opacity-50")} />
+        {!slim && <span className={cn("min-w-0 flex-1 truncate", !s.live && "text-muted-foreground")}>{s.name}</span>}
+        {!slim && (s.live ? <span className="font-mono text-xs tabular text-muted-foreground"><span className="sr-only">Watching: </span>{compact(s.viewers)}</span> : <span className="sr-only">Offline</span>)}
       </NavLink>
     </li>
   );
-  const h = "mb-2 px-2 text-xs font-medium text-muted-foreground";
+  const h = "mb-1.5 px-2 text-xs font-medium text-muted-foreground";
   const more = "mt-1 h-8 px-2 text-xs font-medium text-muted-foreground hover:text-foreground";
+  const block = cn("space-y-0.5", slim && "flex flex-col items-center");
 
   return (
-    <nav aria-label="Channels" className="flex flex-col gap-6 text-sm">
-      {user && followed.length > 0 && (
-        <section>
-          <h2 className={h}>Following</h2>
-          <ul className="space-y-0.5">{followed.slice(0, moreFollowed ? 20 : 7).map((s) => <Row key={s.handle} s={s} />)}</ul>
-          {followed.length > 7 && <button onClick={() => setMoreFollowed((v) => !v)} className={more}>{moreFollowed ? "Show less" : "Show more"}</button>}
+    <nav aria-label={places ? "Main" : "Channels"} className={cn("flex flex-col text-sm", slim ? "items-center gap-3" : "gap-6")}>
+      {places && (
+        <ul className={block}>
+          {NAV.filter((l) => !l.mine || user).map((l) => (
+            <li key={l.to}>
+              <NavLink to={l.to} end={l.to === "/"} title={slim ? l.label : undefined} aria-label={slim ? l.label : undefined} className={({ isActive }) => cn(item(isActive), "font-medium", !isActive && "text-label")}>
+                <l.icon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />{!slim && l.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      {followed.length > 0 && (
+        <section aria-label="Following" className={cn(slim && "border-t pt-3")}>
+          {!slim && <h2 className={h}><Link to="/following" onClick={onNavigate} className="hover:text-foreground">Following</Link></h2>}
+          <ul className={block}>{followed.slice(0, moreFollowed && !slim ? 20 : 6).map((s) => <Channel key={s.handle} s={s} />)}</ul>
+          {!slim && followed.length > 6 && <button onClick={() => setMoreFollowed((v) => !v)} className={more}>{moreFollowed ? "Show less" : "Show more"}</button>}
         </section>
       )}
-      <section>
-        <h2 className={h}>Live now</h2>
-        <ul className="space-y-0.5">{recommended.slice(0, moreLive ? 12 : 5).map((s) => <Row key={s.handle} s={s} />)}</ul>
-        <button onClick={() => setMoreLive((v) => !v)} className={more}>{moreLive ? "Show less" : "Show more"}</button>
+      <section aria-label="Live now" className={cn(slim && "border-t pt-3")}>
+        {!slim && <h2 className={h}>Live now</h2>}
+        <ul className={block}>{others.slice(0, moreLive && !slim ? 12 : 6).map((s) => <Channel key={s.handle} s={s} />)}</ul>
+        {!slim && <button onClick={() => setMoreLive((v) => !v)} className={more}>{moreLive ? "Show less" : "Show more"}</button>}
       </section>
     </nav>
   );
 }
 
-/**
- * On a stream page the left menu shrinks to a rail of faces so the video gets the width.
- * The full menu is one tap away behind the menu button. Followed live channels first, then the rest.
- */
-function SlimNav() {
-  const { user, follows } = useStore();
-  const mine = new Set(user ? follows[user.id] ?? [] : []);
-  const live = streamers.filter((s) => s.live).sort((a, b) => b.viewers - a.viewers);
-  const Face = ({ s }: { s: (typeof streamers)[number] }) => (
-    <li>
-      <NavLink to={`/${s.handle}`} title={`${s.name} · ${compact(s.viewers)} watching`} aria-label={`${s.name}, ${compact(s.viewers)} watching`}
-        className={({ isActive }) => cn("grid h-11 w-11 place-items-center rounded-lg", isActive ? "bg-accent" : "opacity-80 hover:bg-secondary hover:opacity-100")}>
-        <ChannelAvatar s={s} size={32} ring={false} />
-      </NavLink>
-    </li>
-  );
-  const a = live.filter((s) => mine.has(s.handle)), b = live.filter((s) => !mine.has(s.handle));
-  return (
-    <nav aria-label="Live channels" className="flex flex-col items-center">
-      <ul className="space-y-1">{a.map((s) => <Face key={s.handle} s={s} />)}</ul>
-      {a.length > 0 && <span className="my-3 h-px w-8 bg-border" aria-hidden />}
-      <ul className="space-y-1">{b.map((s) => <Face key={s.handle} s={s} />)}</ul>
-    </nav>
-  );
+/** Collapsed or not is one choice for the whole site, remembered in this browser. */
+function useSlimMenu() {
+  const [slim, setSlim] = React.useState(() => { try { return localStorage.getItem("xplive.menu") === "slim"; } catch { return false; } });
+  const toggle = () => setSlim((v) => { try { localStorage.setItem("xplive.menu", v ? "full" : "slim"); } catch { /* storage blocked */ } return !v; });
+  return [slim, toggle] as const;
 }
 
 export default function SiteLayout() {
@@ -258,23 +258,20 @@ export default function SiteLayout() {
   const auth = useAuthDialog();
   const walletUI = useWalletUI();
   const loc = useLocation();
-  const onStream = !!streamerByHandle(loc.pathname.slice(1));
+  const [slim, toggleSlim] = useSlimMenu();
   React.useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
 
   return (
     <div className="min-h-screen bg-background">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-lime focus:px-3 focus:py-2 focus:text-lime-ink">Skip to content</a>
       <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background px-2 min-[360px]:gap-3 min-[360px]:px-3 md:h-16 md:px-5">
-        <Button variant="ghost" size="icon" className={cn("relative", !onStream && "lg:hidden")} aria-label={user && unread ? `Open menu, ${unread} unread notifications` : "Open menu"} onClick={() => setMenuOpen(true)}>
+        {/* Desktop: collapses or expands the left menu, on every page. Phones and tablets: opens the menu. */}
+        <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-expanded={!slim} aria-label={slim ? "Expand menu" : "Collapse menu"} onClick={toggleSlim}><Menu className="h-5 w-5" /></Button>
+        <Button variant="ghost" size="icon" className="relative lg:hidden" aria-label={user && unread ? `Open menu, ${unread} unread notifications` : "Open menu"} onClick={() => setMenuOpen(true)}>
           <Menu className="h-5 w-5" />
           {user && unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-live md:hidden" aria-hidden />}
         </Button>
         <Link to="/" aria-label="xp.live home" className="shrink-0 pt-1 min-[360px]:mr-2"><Logo size={30} /></Link>
-        <nav aria-label="Main" className="hidden items-center gap-0.5 md:flex">
-          {navLinks.filter((l) => !l.mine || user).map((l) => (
-            <NavLink key={l.to} to={l.to} className={({ isActive }) => cn("h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors hover:text-foreground", "inline-flex", isActive ? "text-foreground" : "text-label")}>{l.label}</NavLink>
-          ))}
-        </nav>
         <SearchBox className="mx-auto hidden w-full max-w-md lg:block" />
         <div className="ml-auto flex items-center gap-1 min-[360px]:gap-1.5 lg:ml-0">
           <Button asChild variant="ghost" size="icon" className="lg:hidden" aria-label="Search"><Link to="/search"><Search className="h-5 w-5" /></Link></Button>
@@ -300,8 +297,8 @@ export default function SiteLayout() {
       </header>
 
       <div className="flex">
-        <aside className={cn("sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto border-r py-5 lg:block", onStream ? "w-[72px] [scrollbar-width:none]" : "w-60 px-3")}>
-          {onStream ? <SlimNav /> : <SideNav />}
+        <aside className={cn("sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto border-r py-4 lg:block", slim ? "w-[68px] [scrollbar-width:none]" : "w-60 px-3")}>
+          <SideNav slim={slim} />
         </aside>
         {/* Phone menu: full-screen sheet, large rows, account action pinned at the bottom. */}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -310,11 +307,11 @@ export default function SiteLayout() {
             <div className="flex h-16 shrink-0 items-center border-b px-4"><Link to="/" onClick={() => setMenuOpen(false)}><Logo size={28} /></Link></div>
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <ul className="border-b pb-3">
-                {[{ to: "/browse", label: "Streams" }, { to: "/markets", label: "Open predictions" }, ...(user ? [{ to: "/my-predictions", label: "My predictions" }, { to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How it works" }].map((l) => (
-                  <li key={l.to}><NavLink to={l.to} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
+                {[...NAV.filter((l) => !l.mine || user).map(({ to, label }) => ({ to, label })), ...(user ? [{ to: "/following", label: "Following" }, { to: "/notifications", label: "Notifications", note: unread ? `${unread} new` : "" }, { to: "/messages", label: "Messages" }, { to: "/wallet", label: "Wallet", note: `${fmtUSD2(balance)} USDC` }] : []), { to: "/how-it-works", label: "How it works" }].map((l) => (
+                  <li key={l.to}><NavLink to={l.to} end={l.to === "/"} onClick={() => setMenuOpen(false)} className={({ isActive }) => cn("flex min-h-[52px] items-center justify-between rounded-lg px-3 font-display text-lg font-semibold hover:bg-secondary", isActive ? "text-foreground" : "text-label")}>{l.label}{"note" in l && <span className="font-mono text-sm text-label">{l.note}</span>}</NavLink></li>
                 ))}
               </ul>
-              <div className="pt-4"><SideNav onNavigate={() => setMenuOpen(false)} /></div>
+              <div className="pt-4"><SideNav places={false} onNavigate={() => setMenuOpen(false)} /></div>
             </div>
             {/* Signed in: sign out lives only in the avatar menu (top right). */}
             {!user && (

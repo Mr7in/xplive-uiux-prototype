@@ -584,3 +584,23 @@ Rule: **a list row has one thing to read and one number. Everything else is one 
 
 - No API change. `OpenPredictionsList` takes `limit` and `only` (channel handles). `LiveGrid` takes one `filter`: "all", "group:Casino" or a category slug.
 - Everything removed from My predictions rows is on the prediction's own page (`/predictions/:id`).
+
+
+## Iteration 17: one menu, and a real desktop layout (25 Dec 2026)
+
+Iteration 16 made phones calm but left desktop empty, and the menu changed from page to page. This replaces those parts.
+
+- **One left menu** (`SideNav` in `src/layouts/SiteLayout.tsx`) on every desktop page: Home, Streams, Open predictions, My predictions, then Following and Live now with viewer counts. The header has no page links any more.
+- **The burger does one thing on desktop:** it collapses the same menu to icons and faces. The choice is remembered for the whole site. On phones and tablets it opens the menu as before, with the same main places in the same order (`NAV`).
+- **Stream pages no longer have their own menu.** `SlimNav` is deleted.
+- **Home hero** is video plus live chat, the same as a stream page. The five small streams beside it are gone. Below it on desktop: live streams, open predictions, categories.
+- **Phone rule:** one thing to read and one number per row. **Desktop rule:** use the width, with pictures and columns.
+
+| Page | Desktop | Phone |
+|---|---|---|
+| Open predictions | Picture grid with question, name, time left | Plain list |
+| My predictions | Columns: question and stream, your pick, time, amount | Question, side, one number |
+| Wallet | History left, balance and actions in a panel right | Balance first, then history |
+| Stream cards | With face and game | Title and name |
+
+- **Bug fixed:** logging in while on the Wallet page crashed it (a React hook ran after an early return).

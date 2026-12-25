@@ -18,9 +18,10 @@ import { challengeEnds, clock, closedAt, stageOf } from "@/lib/ledger";
 import { useRequireAuth } from "@/components/auth";
 import { useWalletUI } from "@/components/WalletDialogs";
 import { estimateBack, positionOutcome } from "@/components/trust";
-import { ChannelAvatar, ClosingLine, Odds } from "@/components/xp";
+import { ChannelAvatar, ClosingLine, Odds, StreamThumb } from "@/components/xp";
 import { streamerByHandle } from "@/data/streamers";
 import { Button } from "@/components/ui/button";
+import { useMedia } from "@/lib/useMedia";
 import { RollingNumber } from "@/components/moments";
 import { cn, fmtUSD2, timeLeft } from "@/lib/utils";
 
@@ -300,16 +301,39 @@ export function PredictionDock({ handle, className }: { handle: string; classNam
 const soon = (secs: number) => (secs < 60 ? `${secs} s` : `${Math.ceil(secs / 60)} min`);
 
 /**
- * Open predictions, soonest to close first. A row is only the question and the time left (iteration 16):
+ * Open predictions, soonest to close first. Desktop shows the stream picture; on phones a row is only the question and the time left (iteration 16):
  * the stream, the odds and Yes / No are one tap away, on the stream itself.
  * `only` limits it to some channels (category page).
  */
 export function OpenPredictionsList({ limit, only }: { limit?: number; only?: string[] }) {
+  const wide = useMedia("(min-width: 768px)");
   const { markets, user } = useStore();
   const [, force] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => { const t = window.setInterval(force, 1000); return () => window.clearInterval(t); }, []);
   const open = markets.filter((m) => m.status === "open" && (!only || only.includes(m.handle)) && m.handle !== user?.channel).sort((a, b) => (a.secondsLeft ?? 0) - (b.secondsLeft ?? 0)).slice(0, limit);
   if (!open.length) return <p className="py-4 text-label">No open predictions right now</p>;
+  if (wide) {
+    return (
+      <ul className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
+        {open.map((m) => {
+          const st = streamerByHandle(m.handle);
+          const secs = m.secondsLeft ?? 0;
+          return st && (
+            <li key={m.id}>
+              <Link to={`/${m.handle}`} className="group block">
+                <StreamThumb s={st} className="rounded-lg ring-1 ring-transparent transition-shadow group-hover:ring-foreground/40">
+                  <span className={cn("absolute bottom-3 right-2 rounded-sm bg-black/80 px-2 py-0.5 text-xs tabular text-white", secs <= 30 && "text-warn")}><span className="sr-only">Closes in </span>{soon(secs)}</span>
+                  <ClosingLine m={m} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />
+                </StreamThumb>
+                <span className="mt-3 line-clamp-2 font-medium leading-6 group-hover:underline">{m.question}</span>
+                <span className="block text-sm leading-5 text-muted-foreground">{st.name}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <ul className="-mx-2">
       {open.map((m) => {

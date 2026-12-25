@@ -113,9 +113,12 @@ export function StreamCard({ s, className }: { s: Streamer; className?: string }
           {live && <ClosingLine m={live} className="absolute inset-x-0 bottom-0 bg-black/60 [&>span]:bg-white" />}
         </Thumb>
       </Link>
-      <Link to={`/${s.handle}`} tabIndex={-1} className="min-w-0">
-        <span className="line-clamp-1 font-medium leading-6 group-hover:underline">{s.title}</span>
-        <span className="block truncate text-sm leading-5 text-muted-foreground">{s.name}</span>
+      <Link to={`/${s.handle}`} tabIndex={-1} className="flex min-w-0 gap-3">
+        <ChannelAvatar s={s} size={36} ring={false} className="hidden shrink-0 md:block" />
+        <span className="min-w-0">
+          <span className="line-clamp-1 font-medium leading-6 group-hover:underline">{s.title}</span>
+          <span className="block truncate text-sm leading-5 text-muted-foreground">{s.name}<span className="hidden md:inline"> · {categoryBySlug(s.category)?.name}</span></span>
+        </span>
       </Link>
     </div>
   );
