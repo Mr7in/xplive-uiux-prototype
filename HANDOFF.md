@@ -1,6 +1,132 @@
 # xp.live web · developer handoff
 
-Front-end for the three xp.live roles (viewer, creator, admin), built with React 18, TypeScript, Vite, Tailwind CSS and shadcn/ui. Everything runs on mock data so the UI can be reviewed and wired to the real API screen by screen.
+Front-end for xp.live: viewer site, creator Studio and admin. React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui. All data is mock data.
+
+# Build this
+
+**Read this part first. It describes the design as it is now (28 Dec 2026).** The iteration notes further down are history. If they say something different, this part is right.
+
+- Live: https://ui.xplive.site
+- Design rules (colours, type, spacing, words): [DESIGN.md](DESIGN.md)
+- Do **not** build `/glass/`. It is only an experiment and shares no code with this design.
+- Studio (`/studio`), Admin (`/admin`) and the control deck (`/control/:handle`) did not change in the 25 Dec redesign.
+
+## 1. Screens
+
+Rule for phones: a list row has one thing to read and one number. Rule for desktop: use the width, with pictures and columns.
+
+| Screen | Route | What it does | Files |
+|---|---|---|---|
+| Header and left menu | all viewer pages | Header: menu button, logo, search, balance, bell, avatar. No page links. Left menu is the same on every desktop page: Home, Streams, Open predictions, My predictions, then Following and Live now. The menu button collapses it, and the choice is remembered. On phones and tablets the button opens the menu | `layouts/SiteLayout.tsx` (`NAV`, `SideNav`) |
+| Home | `/` | One big live stream with its prediction. Chat beside it from 1280 px. Then live streams, open predictions, and categories (from 768 px) | `pages/Home.tsx` |
+| Stream | `/:handle` | Video, prediction dock on its bottom edge, creator row, tabs, chat | `pages/Channel.tsx`, `components/StreamChat.tsx` |
+| Prediction dock | on Home and Stream | See section 2 | `components/predict.tsx` (`PredictionDock`) |
+| Streams | `/browse` | Tabs Live now and Categories, one filter | `pages/Browse.tsx`, `components/LiveGrid.tsx` |
+| Category | `/category/:slug` | Name, Follow, live streams, offline creators | `pages/Category.tsx` |
+| Open predictions | `/markets` | All open predictions, first to close is first. Picture grid from 768 px, plain list on phones. A tap opens the stream. "Recent results" shows the public results | `pages/Markets.tsx`, `OpenPredictionsList` in `components/predict.tsx` |
+| My predictions | `/my-predictions` | Active (groups: Open, Waiting for result, Result is in) and Finished | `components/myPredictions.tsx` |
+| One prediction | `/predictions/:id` | Where the money is now, all steps with time, "Challenge this result" | `pages/PredictionDetail.tsx` |
+| Wallet | `/wallet` | Balance, Withdraw, Add funds, Pending, History by day, payout address | `pages/Wallet.tsx` |
+| Add funds, Withdraw | dialogs | See section 3 | `components/WalletDialogs.tsx` |
+| Sign up, Log in | dialog, `/signup`, `/login` | Sign up is one step: username, email, password, 18+. After it, Add funds opens and can be skipped | `components/auth.tsx` |
+| Following, Notifications, How it works | `/following`, `/notifications`, `/how-it-works` | Plain pages | `pages/*` |
+
+## 2. How a prediction works
+
+1. The streamer asks a yes or no question and picks how long it is open.
+2. The dock shows the question, the time left, and Yes / No with what each side pays.
+3. The viewer picks a side, then 5, 10, 25 or 50 USDC, then presses "Predict Yes, win X USDC". Logged out: sign-up opens. Not enough money: the button is "Add funds to predict".
+4. The dock says "Prediction placed". **Show this only after the API accepts it.** The prototype shows it at once.
+5. The prediction closes. The payout is locked.
+6. The streamer or a mod posts Yes or No. No result in 60 minutes: everyone gets a refund.
+7. 30 minutes to challenge the result. A challenge stops the payout until an admin decides.
+8. Winners are paid.
+
+More rules:
+
+- What a side pays = all money in the pool × 0.96 ÷ money on that side. The fee is 4% (3% platform, 1% streamer).
+- Many predictions can be open on one stream. The dock shows them one at a time, with a "Next" button.
+- A viewer can predict more than once while it is open. Each one is a separate row.
+- Nobody predicted: it just closes. No result and no challenge time.
+- There is no AI check in this version, even if old notes and some code talk about it. The small AI badge in "Recent results" (`AiBadge` in `pages/Markets.tsx`) is a leftover. Leave it out.
+
+**The closing line** (`ClosingLine` in `components/xp.tsx`) is the thin line under the video. It gets shorter while a prediction is open, is amber for the last 30 seconds, and turns lime after you predict. Use it only for an open prediction.
+
+## 3. Money
+
+- **Add funds:** first the amount in USDC (10, 25, 50, 100 or other). Then "Card or Apple Pay" or "Deposit in crypto". The user picks USDC, so the payment provider must tell us how many euros to charge.
+- **Withdraw:** needs a payout address that the user has verified by signing. The first withdrawal also needs a 6 digit email code, one time only. Minimum 5 USDC. On phones the last step is a slide, on desktop a button.
+- The email is **not** checked at sign-up. The backend must check it before the first withdrawal.
+
+## 4. What the backend must give
+
+The names are suggestions. Use what fits our API.
+
+| Need | Used for |
+|---|---|
+| Live streams: handle, title, category, viewers, picture | Home, Streams, left menu |
+| One featured stream (`GET /featured`) | Home |
+| Predictions of a stream and all open ones: question, rule, money on each side, `opened_at`, `closes_at`, status | Dock, Open predictions, closing line |
+| Place a prediction (`POST /predictions`): accepted or refused, with a reason | Dock |
+| My predictions, list and one (`GET /me/positions`, `/me/positions/:id`): side, amount, status, times, payout | My predictions, One prediction |
+| Challenge a result | One prediction |
+| Recent results: result, who posted it, when it was paid | Open predictions |
+| Balance and transactions with status | Header, Wallet |
+| Payment provider session and exact price in EUR or USD | Add funds |
+| Payout address: save, verify by signature, replace | Wallet |
+| Email code: send, check, remember it is confirmed | Withdraw |
+| Follow, and go-live alerts on or off for each channel. Following turns alerts on | Stream page bell |
+| Sign up with username, email, password, 18+ | Sign up |
+
+**Live events (WebSocket or SSE):** chat message, prediction opened, money on each side changed, prediction closed, result posted, paid, balance changed, stream live or offline.
+
+`opened_at` is needed because the closing line shows how much of the time is left. The prototype guesses it.
+
+## 5. Do not copy from the prototype
+
+- `lib/store.tsx`: all mock data and timers. Its action names show which API calls we need. Demo streams open a new prediction after 20 seconds, and results come by themselves.
+- `DEMO_CHALLENGE_MS` in `lib/ledger.ts`: the demo challenge time is 75 seconds. The real one is 30 minutes.
+- YouTube videos (`components/LivePlayer.tsx`, `data/videos.ts`): use our own player.
+- Email code `246810`, the euro rate, the card fee, the card form and the transaction pages: all fake.
+- What is saved in the browser as `xplive.*`. Only the menu choice (`xplive.menu`) and the theme (`xplive.theme`) can stay there.
+- Not used any more: `CategoriesMenu` in `SiteLayout.tsx`, `TrustStrip` and `AiCheckProgress` in `components/ai.tsx`, `TrackRecordGrid` in `components/trust.tsx`.
+
+Search for `PLACEHOLDER` in `src` to find every fake part.
+
+Keep `public/licenses/ui-moments.txt` on the live site. The licence of the code in `components/moments.tsx` needs it.
+
+## 6. Not decided or not designed yet
+
+Ask Martin before you build these.
+
+- Which payment provider we use. The prototype says Circle, but this is not final.
+- Can one user predict both Yes and No on the same question? Is there a maximum amount?
+- A custom amount in the dock. Now there are only four buttons.
+- What the user sees if the API refuses a prediction, for example because it closed one second ago.
+- ID check and blocked countries. There are no screens for these.
+
+## 7. Good order to build
+
+1. Colours, fonts, header and left menu.
+2. Stream page with chat, then the dock.
+3. Home, Streams, Open predictions.
+4. My predictions and One prediction.
+5. Sign up, Wallet, Add funds, Withdraw.
+
+## 8. Changelog
+
+| Date | Commit | Change | Still true? |
+|---|---|---|---|
+| 28 Dec | this one | "Build this" page and DESIGN.md | Yes |
+| 25 Dec | `8091cda` | Iteration 17: one left menu, Home with chat, desktop layouts | Yes |
+| 25 Dec | `7fc72b6` | Iteration 16: less on every page | Phones yes. Desktop was changed by 17 |
+| 25 Dec | `0aadfb6` | Iteration 15: rolling numbers, copy button, slide to withdraw, email code, alert bell | Yes |
+| 25 Dec | `3e2efad` | The word is always "prediction", never "bet" | Yes |
+| 25 Dec | `c4669fe` | Iteration 14: prediction dock on the video, closing line | Dock and line yes. Menu, Home and lists were changed by 16 and 17 |
+| 23 Dec | `ddb7b72` | Iteration 13: stream first, one-step sign-up, new Add funds | Sign-up and Add funds yes. The rest was changed later |
+| Before | | Iterations 2 to 12 | History. Only the control deck and Studio parts are still true |
+
+# Setup and reference
 
 ## Run it
 
@@ -66,6 +192,10 @@ Logo: `src/components/brand/Logo.tsx` (`Logo` wordmark, `LogoMark` app icon). Fa
 - **Stream thumbnails** are auto-generated frames from those videos (`i.ytimg.com/vi/<id>/hq1|hq2|hq3.jpg`, 25 / 50 / 75 % in), so they look like live preview frames. Past broadcasts and clips use different frames. Falls back to box art, then generated art. Production: live preview frames from the media service.
 - The mock footage is credited in the player bar (“Mock footage: <uploader> via YouTube”). It is for review only; remove before launch.
 - Profile pictures are DiceBear “Notionists” (CC0), generated locally from the channel handle (`lib/avatar.ts`). Use uploaded profile images in production and keep these as the default.
+
+# History
+
+Old notes, oldest first. Read them only if you want to know why something was done. "Build this" at the top is the design to build.
 
 ## Iteration 2 (Userbrain revision 1 fixes)
 
